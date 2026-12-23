@@ -1,0 +1,204 @@
+"""Exercise the harness in disposable repositories. No proof assistant is run."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dev
+
+
+class Harness(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+        self.env['GIT_CONFIG_GLOBAL'] = os.devnull
+        self.env['PYTHONOPTIMIZE'] = '1'
+        for f in ('dev', '.gitignore', 'ROADMAP.md'):
+            shutil.copy(dev.ROOT / f, self.root)
+        for d in ('tools', 'docs/steps'):
+            shutil.copytree(dev.ROOT / d, self.root / d)
+        self.first = self.root / 'docs/steps/00-foundation.md'
+        self.base = self.first.read_text(encoding='utf-8')
+
+    def cli(self, *args):
+        return subprocess.run(['./dev', *args], cwd=self.root, env=self.env,
+                              text=True, capture_output=True)
+
+    def init_git(self):
+        subprocess.run(['git', 'init', '-q'], cwd=self.root, env=self.env, check=True)
+
+    def change(self, old, new):
+        self.assertIn(old, self.base)
+        self.first.write_text(self.base.replace(old, new, 1), encoding='utf-8')
+
+    def test_packet_and_impact(self):
+        steps = dev.plan(self.root)
+        self.assertIn(steps['K0.1'].control, dev.packet(steps, 'K0.1'))
+        self.assertEqual(dev.impact(steps, 'K0.1').split(', '), list(steps))
+        self.assertEqual(dev.impact(steps, dev.FINAL), dev.FINAL)
+        result = self.cli('packet', 'K99')
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('unknown step K99', result.stderr)
+
+    def test_shape(self):
+        for bad, reason in (('| K0.1 | K0.1 |', 'unexpected step'),
+                            ('| K0.2 |  |', 'requires ID, Needs'),
+                            ('| K0.2 | — |', 'unexpected root'),
+                            ('| K0.2 | K0.1, K0.1 |', 'repeated dependency')):
+            with self.subTest(bad=bad):
+                self.change('| K0.2 | K0.1 |', bad)
+                with self.assertRaisesRegex(ValueError, reason):
+                    dev.plan(self.root)
+
+    def test_impact_through_second_dependency(self):
+        for pair in ('K0.1, K0.2', 'K0.2, K0.1'):
+            with self.subTest(pair=pair):
+                self.change('| K0.3 | K0.2 |', f'| K0.3 | {pair} |')
+                actual = set(dev.impact(dev.plan(self.root), 'K0.2').split(', '))
+                self.assertTrue({'K0.2', 'K0.3', 'K0.10', dev.FINAL} <= actual)
+                self.assertTrue({'K0.1', 'K4.1', 'K6.1'}.isdisjoint(actual))
+
+    def test_stage_inventory(self):
+        path = self.root / 'ROADMAP.md'
+        base = path.read_text(encoding='utf-8')
+        headline = re.search(r'\*\*\d+ planned', base).group()
+        stage = re.search(r'\| \d+ \|', base).group()
+        for old, new, reason in [(headline, '**0 planned', 'headline count'),
+                                 (stage, '| 0 |', 'count differs from roadmap'),
+                                 ('| [K0 ', '| [K1 ', 'expected K0 through K7')]:
+            self.assertIn(old, base)
+            path.write_text(base.replace(old, new, 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, reason):
+                dev.plan(self.root)
+        path.write_text(base, encoding='utf-8')
+        (self.first.parent / 'extra.md').touch()
+        with self.assertRaisesRegex(ValueError, 'stage file mismatch'):
+            dev.plan(self.root)
+
+    def test_mutate_and_restore(self):
+        self.assertEqual(self.cli('matrix').returncode, 0)
+        for value, expected in [('K0.3', 'cycle'), ('K99', 'unknown dependency')]:
+            self.change('| K0.2 | K0.1 |', f'| K0.2 | {value} |')
+            result = self.cli('matrix')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(expected, result.stderr)
+        self.first.write_text(self.base, encoding='utf-8')
+        self.assertEqual(self.cli('matrix').returncode, 0)
+
+    def test_release_and_gate(self):
+        last = self.root / 'docs/steps/07-m5.md'
+        base = last.read_text(encoding='utf-8')
+        for replacement in ('M5.4', '**M5.4** **M5.6**'):
+            last.write_text(base.replace('**M5.4**', replacement), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'M5 gate'):
+                dev.plan(self.root)
+        last.write_text(base.replace('| K7.11 | K7.10 |', '| K7.11 | K0.1 |'), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'release closure'):
+            dev.plan(self.root)
+
+    def test_trial_records_failures_and_preserves_inputs(self):
+        self.init_git()
+        (self.root / 'build').mkdir()
+        (self.root / 'build/ignored').touch()
+        code = """from pathlib import Path
+if Path('build/ignored').exists() or Path('.git').exists():
+    raise SystemExit(3)
+Path('ROADMAP.md').write_text('trial')
+print('observed change')
+raise SystemExit(7)
+"""
+        result = self.cli('trial', 'K0.1', 'mutation', '--', sys.executable, '-c', code)
+        self.assertEqual(result.returncode, 7, result.stderr)
+        self.assertNotEqual((self.root / 'ROADMAP.md').read_text(encoding='utf-8'), 'trial')
+        run, = (self.root / '.evidence').iterdir()
+        record = json.loads((run / 'trial.json').read_text(encoding='utf-8'))
+        self.assertEqual(record['exit_code'], 7)
+        self.assertEqual(record['state'], 'finished')
+        self.assertNotIn('build/ignored', record['inputs'])
+        self.assertFalse(any(p.startswith('.git/') for p in record['inputs']))
+        self.assertIn('tools/dev.py', record['inputs'])
+        log = (run / 'output.log').read_bytes()
+        self.assertEqual(log, b'observed change\n')
+        self.assertEqual(record['log_sha256'], hashlib.sha256(log).hexdigest())
+        self.assertEqual(self.cli('trial', 'K0.1', 'restore', '--', './dev', 'matrix').returncode, 0)
+        self.assertEqual(len(list((self.root / '.evidence').iterdir())), 2)
+
+    def test_invalid_trial(self):
+        self.init_git()
+        result = self.cli('trial', 'K0.1', 'proof', '--')
+        self.assertEqual(result.returncode, 126)
+        self.assertIn('supply --', result.stderr)
+        (self.root / 'alias').symlink_to('ROADMAP.md')
+        result = self.cli('trial', 'K0.1', 'proof', '--', 'true')
+        self.assertEqual(result.returncode, 126)
+        self.assertIn('expected regular input', result.stderr)
+        record, = (self.root / '.evidence').glob('*/trial.json')
+        data = json.loads(record.read_text(encoding='utf-8'))
+        self.assertIsNone(data['exit_code'])
+        self.assertIn('expected regular input', data['error'])
+
+    def test_missing_command_is_not_a_rejection(self):
+        self.init_git()
+        result = self.cli('trial', 'K0.1', 'mutation', '--', './absent-tool')
+        self.assertEqual(result.returncode, 126, result.stderr)
+        first, = (self.root / '.evidence').glob('*/trial.json')
+        failure = json.loads(first.read_text(encoding='utf-8'))
+        self.assertEqual(failure['state'], 'harness_error')
+        self.assertIsNone(failure['exit_code'])
+        self.assertIn('absent-tool', failure['error'])
+        for raw, expected in [(1, 1), (126, 127)]:
+            existing = set((self.root / '.evidence').glob('*/trial.json'))
+            result = self.cli('trial', 'K0.1', 'mutation', '--', sys.executable,
+                              '-c', f'raise SystemExit({raw})')
+            self.assertEqual(result.returncode, expected)
+            newest, = set((self.root / '.evidence').glob('*/trial.json')) - existing
+            record = json.loads(newest.read_text(encoding='utf-8'))
+            self.assertEqual(record['exit_code'], raw)
+            self.assertEqual(record['state'], 'finished')
+
+    def test_repository_override_rejected(self):
+        self.init_git()
+        self.env['GIT_DIR'] = '.git'
+        result = self.cli('trial', 'K0.1', 'witness', '--', 'true')
+        self.assertEqual(result.returncode, 126)
+        self.assertIn('Git repository overrides', result.stderr)
+
+    def test_trial_requires_real_root_and_external_copy(self):
+        self.init_git()
+        nested = self.root / 'tools'
+        with tempfile.TemporaryDirectory() as outside:
+            with self.assertRaisesRegex(ValueError, 'wrong Git root'):
+                dev.snapshot(nested, Path(outside))
+        self.env['TMPDIR'] = str(self.root)
+        result = self.cli('trial', 'K0.1', 'rehearsal', '--', 'true')
+        self.assertEqual(result.returncode, 126, result.stderr)
+        self.assertIn('temporary directory outside', result.stderr)
+
+    def test_incomplete_copy(self):
+        self.init_git()
+        (self.root / 'tools/test_dev.py').unlink()
+        result = self.cli('trial', 'K0.1', 'rehearsal', '--', 'true')
+        self.assertEqual(result.returncode, 126)
+        self.assertIn('incomplete snapshot', result.stderr)
+
+    def test_evidence_directory_must_not_be_a_link(self):
+        self.init_git()
+        (self.root / '.evidence').symlink_to('tools', target_is_directory=True)
+        result = self.cli('trial', 'K0.1', 'rehearsal', '--', 'true')
+        self.assertEqual(result.returncode, 126)
+        self.assertIn('unsafe evidence directory', result.stderr)
+
+
+if __name__ == '__main__':
+    run = unittest.main(verbosity=2, exit=False).result
+    sys.exit(0 if run.testsRun and run.wasSuccessful() and not run.skipped else 1)

@@ -1,0 +1,6 @@
+# Keep local builds, tool downloads and raw observations out of the source tree.
+/build/
+/.evidence/
+/.cache/
+.DS_Store
+__pycache__/
