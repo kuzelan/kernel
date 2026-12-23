@@ -10,7 +10,7 @@ Use the [RISC-V machine-level specification](https://docs.riscv.org/reference/is
 
 | ID | Needs | Implement | Prove | Control |
 | --- | --- | --- | --- | --- |
-| K1.1 | K0.8, K0.10, K0.11 | Define checked physical byte addresses and arithmetic for the selected width. | Successful conversion preserves the mathematical integer and cannot truncate high bits. | Feed one past the highest address and a high-bit alias. |
+| K1.1 | K0.11, K0.12 | Define checked physical byte addresses and arithmetic for the selected width. | Successful conversion preserves the mathematical integer and cannot truncate high bits. | Feed one past the highest address and a high-bit alias. |
 | K1.2 | K1.1 | Define nonempty half-open regions with widened exclusive ends. | Accepted regions contain precisely their declared bytes without wrap. A top-of-space end is representable in the specification. | Try zero size and a wrapping end. |
 | K1.3 | K1.2 | Compare physical regions, including reserved RAM, device aliases and unused padding. | The disjointness test is equivalent to having no common physical byte after address decoding. | Distinguish touching intervals, one-byte overlap and aliased ranges. |
 | K1.4 | K1.3 | Check power-of-two sizes, natural alignment, minimum PMP grain and supported maximum. | Accepted ranges are exactly representable in the chosen NAPOT subset with no rounding outwards. | Request a base one grain off the required alignment. |

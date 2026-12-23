@@ -1,8 +1,8 @@
 # Kuzelan Kernel
 
-**Goal** — Run two mutually distrustful clients and a read service on one RV64 hart. Prove every supported deployment has a certified bootable image. Prove all accepted instances enforce the read policy, isolate clients and preserve peer progress under stated timing assumptions.
+**Goal** — Run two mutually distrustful clients and a read service on one RV64 hart. Prove every supported deployment has a certified bootable image. Prove all accepted instances enforce the read policy, protect every ungranted cell and preserve peer progress under stated external machine assumptions.
 
-**Status** — Design proposal. No kernel, verified image or accepted M5 result yet. Start with [K0.1](docs/steps/00-foundation.md). The first engineering decision is whether we can machine-check an actual linked RV64 call path, a denied access and a timer interrupt at each boundary.
+**Status** — Design proposal. No kernel, verified image or accepted M5 result yet. Start with [K0.1](docs/steps/00-foundation.md). The first engineering decision is whether we can machine-check an actual linked RV64 call path, a denied access, a timer interrupt at each boundary and a whole class of loads with symbolic operands.
 
 [Roadmap](ROADMAP.md) · [Kernel contract](docs/contract.md) · [How to close a step](docs/proofs.md) · [Research and M5 correspondence](docs/research.md)
 

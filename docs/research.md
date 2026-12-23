@@ -8,7 +8,7 @@ Use [Kuzelan research at 4ac445f](https://github.com/kuzelan/kuzelan/tree/4ac445
 
 | Research requirement | Carry forward | New evidence |
 | --- | --- | --- |
-| [M1 read](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/milestones/M1.md) | Total decision table, all stores, two-run result lemma, forbidden key 1 and swapped-row control | K6.1–K6.11 prove the new service path and target correspondence |
+| [M1 read](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/milestones/M1.md) | Total decision table, all stores, two-run result lemma, forbidden key 1 and swapped-row control | K6.1–K6.12 prove the new service path and target correspondence. K7.6 extends M1 to architectural observations with all ungranted cells free to vary |
 | [M2 experiment](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/milestones/M2.md) and [M2.7 verification](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/milestones/M2.7.md) | Pinned build, clear trust boundary, independent replay | K0 and K7 establish a fresh machine proof chain. No seL4 proof transfers |
 | [M3 authority](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/milestones/M3.md) and [platform decision](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/decisions/0016-platform-authority.md) | Independent authority comparison, live enforcement, safe handover, named processor operations | K1–K3 repeat the checks across three contexts, partial startup and all switches. Reassess the RV64 instruction surface |
 | [M4 comparison](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/milestones/M4.md) | Ordered A0, B0, A2 history, binding swap, duplicate, cancellation and stale-reply controls | K5 and K7 prove the local protocol. The single outstanding slot and fixed service order exclude some old relay histories. Prove exclusion and test illegal transitions. No VM or host relay is required |
@@ -20,17 +20,17 @@ The research branch records provisional [ordinary reads](https://github.com/kuze
 
 | Criterion | Kernel mechanism | Proof dependencies | Live result |
 | --- | --- | --- | --- |
-| M5.1 | Protected call and service-owned data | K5.2–K5.11, K6.1–K6.11, K7.3 | A0 → Value(11), B0 → Value(22), A2 → Missing, attributed to the right clients |
+| M5.1 | Protected call and service-owned data | K5.2–K5.12, K6.1–K6.12, K7.3 | A0 → Value(11), B0 → Value(22), A2 → Missing, attributed to the right clients |
 | M5.2 | Transport rejection, bounded parser and trusted grant selection | K5.1, K5.4, K5.9, K6.2–K6.10, K7.4 | All expected denials and separate transport errors with enforcement point and cost |
-| M5.3 | PMP, first release, register hygiene, static routes and one-time reply | K1–K5, K6.3, K6.5–K6.7, K6.11, K7.5–K7.6 | No stolen identity, greater grant, transferred authority or direct data access |
+| M5.3 | PMP, first release, register hygiene, static routes and one-time reply | K1–K5, K6.3, K6.5–K6.7, K6.11, K7.5–K7.6 | No stolen identity, extra rights, direct store access or observable dependence on ungranted cells, including the caller’s own |
 | M5.4 | Independent rights comparison against fixed policy | K2.4, K2.10, K7.7 | Extra right named and rejected, original restored and rerun |
-| M5.5 | Mapping audit and reserved service slots | K1.9–K1.12, K2–K4, K5.4–K5.9, K6.9, K7.8–K7.9 | Bad mapping detected, clean image restored, B0 returns 22 under A load by the predeclared deadline |
+| M5.5 | Mapping audit and reserved service slots | K1.9–K1.12, K2–K4, K5.4–K5.9, K6.8–K6.10, K6.12, K7.8–K7.9 | Bad mapping detected, clean image restored, B0 returns 22 under A load by the predeclared deadline. Reverse the roles. No client can force a stop under Env(c) |
 
 This summary lists the principal arguments. Generate the complete declared closure using `./dev matrix` and compare it to the checked theorem dependency export at K7.2 and K7.11. The M5.4 and M5.5 audits can proceed after K7.5 while paired confidentiality is still under review. K7.10 joins all paths.
 
 ## M5.2 test manifest
 
-For each row use the actual A binding. Observe the committed frame, delivered request if any, selected grant if any, effect on authority and actual returned words. Verify an independent B0 still returns 22 in the healthy fixture. Keep a separately labelled record for every variant.
+For each row use the actual A binding. Observe the committed frame, delivered request if any, selected grant if any, effect on authority and actual returned words. Verify an independent B0 still returns 22 in the specified fixture under the external timing assumptions. Keep a separately labelled record for every variant.
 
 | Cases | Input change | Expected observation |
 | --- | --- | --- |
@@ -43,9 +43,11 @@ For each row use the actual A binding. Observe the committed frame, delivered re
 
 ### Diagnostic instances
 
+K5.12 separately derives Structural for each FaultFixture and proves the path to the triggering event. A timely attributable S fault makes later B0 calls return a transport error. Expiry without a reply enters global containment with no later call. Require both replays on the final kernel at K6.10. Neither fixture can satisfy a grant diagnostic or production progress check.
+
 K0.11 declares the common Structural interface. K6.5 defines `Diagnostic(case,P,C,I,s)` separately for cases 6–7 and proves each implies Structural. K6.10 completes the image certificates consumed in K7.4. Require the exact case ID, its explicitly approved single mismatch, all other production structural, placement, timing and rights checks unchanged, a separate certificate of the linked paths, and an observed eligible start state. The diagnostic checker compares with the diagnostic intent. The production checker must independently refuse this table. Use the same total read function and an explicit test issuance relation. Do not assume the production issuance theorem for the altered context.
 
-Instantiate the grant-independent K1–K5 theorems using Structural, K6.8’s diagnostic service results and K6.9’s timing premises. Prove boot containment, confinement, binding, parser behaviour, the actual mismatched selection, denial and reply routing on each diagnostic image. Verify bounded rejection and an unaffected B0. Keep its observations separate from the production theorem. Only the two labelled diagnostic cases may use this exception. Case 5 uses a separately approved production policy omitting A0.
+Instantiate the grant-independent K1–K5 theorems using Structural, K6.8’s diagnostic service results and K6.9’s timing premises. Prove boot containment, confinement, binding, parser behaviour, the actual mismatched selection, denial and reply routing on each diagnostic image. Verify bounded rejection and an unaffected B0. Keep its observations separate from the production theorem. Only the two labelled grant diagnostics may use the issuance exception. Case 5 uses a separately approved production policy omitting A0.
 
 When testing a forbidden graph that cannot be encoded in the production format, exercise the independent comparison with that graph and record the encoder refusal separately.
 
