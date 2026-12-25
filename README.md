@@ -2,7 +2,7 @@
 
 **Goal** — Run two mutually distrustful clients and a read service on one RV64 hart. Prove every supported deployment has a certified bootable image. Prove all accepted instances enforce the read policy, protect every ungranted cell and preserve peer progress under stated external machine assumptions.
 
-**Status** — Design proposal. No kernel, verified image or accepted M5 result yet. Start with [K0.1](docs/steps/00-foundation.md). The first engineering decision is whether we can machine-check an actual linked RV64 call path, a denied access, a timer interrupt at each boundary and a whole class of loads with symbolic operands.
+**Status** The maintainer has accepted [K0.1](evidence/K0.1.md) for the finite U-mode memory model only. Processor enforcement remains open. There is no kernel, verified image or accepted M5 result yet. The first engineering decision is whether we can machine-check an actual linked RV64 call path, a denied access, a timer interrupt at each boundary and a whole class of loads with symbolic operands.
 
 [Roadmap](ROADMAP.md) · [Kernel contract](docs/contract.md) · [How to close a step](docs/proofs.md) · [Research and M5 correspondence](docs/research.md)
 
@@ -18,7 +18,7 @@ Read the [shared instructions](AGENTS.md), [AI development principles](docs/ai-d
 
 ```sh
 ./dev check
-./dev packet K0.1
+./dev packet K0.2
 ./dev matrix
 ```
 
