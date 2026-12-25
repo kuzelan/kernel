@@ -1,16 +1,16 @@
-# How to close one increment
+# Proof and review requirements
 
 [Roadmap](../ROADMAP.md) · [Target claims](contract.md)
 
-**One change, one precise claim, one replayable proof and one way to catch a wrong implementation.** Every roadmap row is open initially. A row is a review unit. Split it further if its proof cannot be reviewed as one argument. Keep its parent open until the smaller proofs compose.
+Each roadmap step starts open. Its review covers one precise claim, a replayable proof and a control that exposes an incorrect implementation. Split a step if its proof cannot be reviewed as one argument. Keep the parent open until the smaller proofs compose.
 
 ## Evidence required at every step
 
 1. **Specify first.** Write a quantified statement, including observations, assumptions, allowed failure and termination conditions. Give a satisfying instance and a failing example. Ask a reviewer to challenge the statement independently of the implementation.
 2. **Build and prove together.** Implement the row and check the theorem in the pinned prover. At a model step prove a model property. At a machine step prove the behaviour of the relevant linked bytes against the selected semantics. At an integration step compose existing theorems and discharge their preconditions. Carry a working example forward.
-3. **Try to break the claim.** Hold the specification and approved policy fixed. Change one instruction, value, binding or observation in a disposable copy. Require the named rejection or counterexample. For a proof mutation, demonstrate the wrong semantic outcome and a failed proof obligation. A timeout, broken build or mismatched file digest alone is inconclusive.
+3. **Run the negative control.** Hold the specification and approved policy fixed. Change one instruction, value, binding or observation in a disposable copy. Require the named rejection or counterexample. For a proof mutation, demonstrate the wrong semantic outcome and a failed proof obligation. A timeout, broken build or mismatched file digest alone is inconclusive.
 4. **Restore and replay.** Rebuild cleanly, replay the original proof plus all affected descendants, rerun the positive example and check observations. Compare exact bytes for each deterministic build. Record which checks are genuinely independent.
-5. **Review and close.** Inspect the proof's complete assumptions and the evidence. No admitted lemmas, unchecked solver answers, abandoned cases, inconsistent premises, hidden kernel axioms or unrecorded trust changes. An independent reviewer must check specification, implementation boundary and controls before acceptance. A self-review remains provisional.
+5. **Review the evidence.** Inspect the proof's complete assumptions. Exclude admitted lemmas, unchecked solver answers, abandoned cases, inconsistent premises, hidden kernel axioms and unrecorded trust changes. An independent reviewer must check the specification, implementation boundary and controls before the maintainer can accept the step. A self-review remains provisional.
 
 A machine routine can be proved under an explicit entry predicate before its caller exists. Record where that predicate will be established. A later integration theorem must supply it. A premise equivalent to the desired conclusion is a failed step. No new unproved kernel behaviour may enter the accepted build.
 
@@ -24,9 +24,13 @@ A machine routine can be proved under an explicit entry predicate before its cal
 * Separate the [external premises](contract.md#progress-assumptions-and-guarantees) from derived software costs. Record uniform constants and a joint model witness. Check both budget validators at the final costs. Trace every possible internal halt, quarantine or wait to a proof of exclusion or bounded completion. A software failure under those premises fails progress. Attribute late measurements to the observed cause or mark them unresolved. Rejection on an unsupported platform requires explicit minimum entry conditions.
 * Keep production, paired, grant diagnostic, service-fault and rejected cases in different evidence records as described in [K7](steps/07-m5.md#evidence-by-instance). Link each result to its exact inputs. The roadmap graph is the planning inventory. Compare it with the prover’s dependency report and check the full transitive set.
 
-## Proof route to test first
+## Proposed machine proof route
 
-Start with the [RISC-V Sail model](https://github.com/riscv/sail-riscv) and its Rocq generation path. K0.7 must measure relocation. K0.9 and K0.10 must cover an actual PMP denial and pending timer delivery at every instruction boundary before selecting this route. K0.12 requires confinement and paired observations for an entire symbolic instruction class, all predeclared route limits met and a recorded decision to proceed. Pin model sources, configuration, generator, prover, axiom report, compiler, linker and simulator. Measure proof replay cost. Treat the feasibility of this route as an open engineering question.
+The accepted [K0.1 proof](../evidence/K0.1.md) uses Lean to check the finite U-mode memory authority model. It establishes which accesses the model permits. Processor enforcement remains open.
+
+For machine proofs, evaluate the [RISC-V Sail model](https://github.com/riscv/sail-riscv) and its Rocq generation path first. Pin the model sources, configuration, generator, prover, axiom report, compiler, linker and simulator. Measure proof replay cost.
+
+The [K0 route decision](steps/00-foundation.md#route-decision) remains open. K0.7 must measure relocation proof effort. K0.9 must cover an actual PMP denial and K0.10 must cover pending timer delivery at every instruction boundary. K0.12 requires confinement and paired observations for an entire symbolic instruction class, compliance with all predeclared limits and a recorded decision to proceed.
 
 * Prefer direct machine proofs for entry, traps, PMP and context switching. Use exact instruction bytes and relocation results. For a source proof, add a checked bridge to the linked bytes before accepting an executable claim. Assembly, ABI conventions, linker output and startup all need coverage.
 * A smaller instruction model is acceptable only with a checked correspondence to the selected semantics over every reachable case. Proving the trusted program uses a subset still leaves the full enabled U-mode instruction set to confine. If a translation tool or external oracle is trusted, expose it and justify its exact role.
@@ -50,9 +54,9 @@ A digest indexes evidence. It cannot establish semantic equivalence. Treat the l
 
 ## Record format
 
-Keep one record per step under `evidence/<ID>.md` when work begins. Keep large traces and disposable images in ignored local storage. Version small reproducible inputs, checkers and enough instructions to regenerate the observations. A release must have a clean rebuild route.
+Create one record per step at `evidence/<ID>.md` when work begins. Keep large traces and disposable images in ignored local storage. Version small reproducible inputs, checkers and enough instructions to regenerate the observations. A release must have a clean rebuild route.
 
-| Field | Fill in before closing |
+| Field | Required information |
 | --- | --- |
 | Identity | ID, dependencies and their revisions, code revision, policy and profile IDs, exact configuration and image identifiers |
 | Statement | Theorem name and file, quantifiers including the machine layout range, preconditions, public observations, guarantee and remaining limits |
@@ -64,6 +68,6 @@ Keep one record per step under `evidence/<ID>.md` when work begins. Keep large t
 
 A changed contract, profile, layout, toolchain, proof assumption or binary invalidates the corresponding record and dependent uses until replayed or covered by a checked transport theorem. Preserve the historical record. Separate quick local checks from a clean, pinned replay. Require both before release.
 
-## Division of work with AI
+## AI assistance
 
-Follow the [AI development principles](ai-development.md). Prepare a [work packet](harness.md) for each increment. Use AI to draft a small routine, propose lemmas, generate examples or explain failing obligations. Review the theorem against the original requirement before reading a proposed proof. Have someone else challenge the assumptions and control design. Only the pinned proof checker and reproducible observations count as technical evidence. Never weaken a statement simply to make automation succeed.
+Follow the [AI development principles](ai-development.md) and prepare a [work packet](harness.md) for each step. AI can draft a routine, propose lemmas, generate examples or explain failing obligations. Review the theorem against the original requirement before reading a proposed proof. Ask an independent reviewer to challenge the assumptions and controls. Only the pinned proof checker and reproducible observations count as technical evidence. Never weaken a statement to make automation succeed.

@@ -2,7 +2,9 @@
 
 [Roadmap](../../ROADMAP.md) · [Configuration contract](../contract.md) · [Step rules](../proofs.md)
 
-**Exit** — Establish the initial invariant from a checked boot image. Check the policy against what is generated, linked, loaded and installed. A second client cannot inherit setup authority from the first.
+**Exit criteria**
+
+Establish the initial invariant from a checked boot image. Compare the generated configuration, linked image, loaded bytes and installed state with the approved policy. Prove that a second client cannot inherit setup authority from the first.
 
 Keep the host generator outside the trusted path. Use a separately implemented checker and a small checked M-mode boot routine. Where a host certificate establishes a premise, identify the exact boot bytes and evidence that bind the premise to this run.
 

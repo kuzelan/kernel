@@ -2,7 +2,9 @@
 
 [Roadmap](../../ROADMAP.md) · [Read contract](../contract.md) · [Step rules](../proofs.md)
 
-**Exit** — Replace the constant-reply service with a verified implementation of the M1 specification. Every stage from raw delivery through returned register words has an executable proof, including rejected requests.
+**Exit criteria**
+
+Replace the constant-reply service with a verified implementation of the M1 specification. Prove each stage of the executable path from raw delivery to returned register words, including rejected requests.
 
 | ID | Needs | Implement | Prove | Control |
 | --- | --- | --- | --- | --- |

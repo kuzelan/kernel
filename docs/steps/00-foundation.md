@@ -2,7 +2,9 @@
 
 [Roadmap](../../ROADMAP.md) · [Contract](../contract.md) · [Step rules](../proofs.md)
 
-**Exit** — Rebuild a tiny linked program and machine-check a bounded U-mode round trip, an actual protection denial, a timer arrival at every boundary of the short routine and a paired proof for symbolic loads. Use this to select a proof route before expanding the trusted code. Keep this experiment isolated from release images.
+**Exit criteria**
+
+Rebuild a minimal linked program and machine-check a bounded U-mode round trip, a protection denial, timer arrival at each instruction boundary and paired observations for symbolic loads. Select the instruction proof route before expanding the trusted code. Keep the experiment separate from release images.
 
 | ID | Needs | Implement | Prove | Control |
 | --- | --- | --- | --- | --- |
@@ -19,11 +21,13 @@
 | K0.11 | K0.2 | Specify Supported, Valid, Linked, Entry, Structural, Accepted, Diagnostic and FaultFixture on abstract inputs. Parameterise footprint f and split c into external Env(c) bounds and derived costs. Specify bounded boot, BudgetOK(c,b), minimum user work, public ID capacity and G(X). | Prove the abstract decomposition into shared low-level premises and policy-specific obligations for all three branches. State the existence and layout obligations that later rows instantiate. | Substitute the production grant-match condition into a shared premise. A well-formed mismatched diagnostic witness must expose the mistake. |
 | K0.12 | K0.8, K0.10 | Exercise the pinned decoder on the full enabled integer load class with symbolic operands and fixed protection. Measure replay and change cost. | Prove a total decode partition into loads, other enabled instructions and illegal encodings. For every load prove one-step confinement and matching observable effects in two related states, including denied and faulting loads. Close only with all route limits met, controls checked and a recorded decision to proceed. K3.6 owns the other classes. | Omit a load width or change a fault destination in one run. Require a coverage or paired-state failure. An exceeded limit must also block closure. |
 
-## First change to make
+<a name="first-change-to-make"></a>
 
-Start K0.1 with a finite relation over roles, operations and named objects. Give each role its own Code and Data objects, with separate Store, Grants, Kernel and Devices objects. Transcribe the [authority table](../contract.md#allowed-authority-after-release) into an explicit enumerated list of allowed triples. Implement the decision function separately using role and object rules. Prove its output equivalent to list membership without deriving one representation from the other. Keep physical addresses out of this first proof.
+## K0.1 memory authority model
 
-Use a closed object type with no implicit “other” access. For U-mode roles the decision function must satisfy
+The maintainer accepted [K0.1](../../evidence/K0.1.md) for the finite U-mode memory model only. Each role has its own Code and Data objects. Store, Grants, Kernel and Devices complete the closed set of objects. The model excludes physical addresses. Processor enforcement remains open. K5.1 and K2.4 cover call, receive and reply rights separately.
+
+The specification lists the permitted triples from the [authority table](../contract.md#allowed-authority-after-release). An independent decision function applies role and object rules. Neither representation depends on the other. The checked equivalence covers all 90 queries, with 14 permissions and 76 denials.
 
 ```text
 for every r in {A, B, S}, op in {Read, Write, Execute} and object o
@@ -33,20 +37,29 @@ for every r in {A, B, S}, op in {Read, Write, Execute} and object o
         (r = S and o in {Store, Grants} and op = Read)
 ```
 
-The first record covers memory permissions only. K5.1 and K2.4 own call, receive and reply rights. Derive A and B local writes, S reading Store, no peer writes and no access to Kernel or Devices. Hold the table fixed and require the three individual controls in K0.1 to identify the exact offending triple. Remove each change and replay. The first record should explicitly say that processor enforcement remains open.
+A and B may write their own Data. S may read Store and Grants. No role may access another role’s Code or Data. All access to Kernel and Devices is denied. Each of the three K0.1 controls adds one permission to the decision function with the table fixed. Each must identify the offending triple and break `authority_exact`. Restore and replay after each change.
+
+## Dependencies and measurements
+
+* **K0.1–K0.3.** Export the exact checker assumptions and count every manually supplied fact. Check the first instruction at its linked address. K0.11 depends on K0.2 and can proceed independently of the instruction proofs.
+* **K0.4–K0.6.** Compare the model’s trap and protection semantics with the selected target. Record unsupported configuration options and any required model changes.
+* **K0.7–K0.10.** Replay the round trip at a second legal base. Two placements test feasibility. K0.7 also requires a proof for one address-dependent instruction at every allowed base. Later machine proofs must cover every placement in the declared family.
+* **K0.12.** After K0.7, the QEMU decoder (K0.8) and protection denial (K0.9) can proceed independently. K0.10 follows K0.9. K0.12 requires both K0.8 and K0.10.
+
+Rebuild in a fresh directory and record proof and replay times, resource use, the effort to update the proof after a one-instruction change and the limits of the observer.
+
+## Fixture and timer scope
+
+K0.5–K0.8 assume a fixed legal physical memory protection (PMP) state with all individual interrupt sources disabled. K1 and K2 must establish the PMP conditions. K0.10 and K3 replace the interrupt assumption.
+
+For K0.10, enable the machine timer interrupt in `mie` and keep the source undelegated. Distinguish a pending interrupt in `mip` from delivery. Clearing `mstatus.MIE` alone does not mask machine interrupts in U-mode. Check delivery immediately after each privilege return against the [RISC-V machine-level specification](https://docs.riscv.org/reference/isa/v20240411/priv/machine.html).
+
+Cover a single arrival at every instruction boundary, including masked M-mode sections and both returns. Include a late arrival during the last instruction. Observe through acknowledgement and the next safe return. The [machine timer semantics](https://docs.riscv.org/reference/isa/v20240411/priv/machine.html) allow repeated trap entries while the pending bit clears. Prove exactly one logical expiry despite those entries. K3 and K4 must cover arbitrary repeated arrivals and the actual timer device.
 
 ## Route decision
 
-Before running the probes, record time and resource limits for proof replay and a one-instruction change. Require all K0.7–K0.10 and K0.12 proofs within those limits, a complete assumption report and the expected controls. Include PMP configuration and address writes, readback, any required fence, and the acknowledgement tick derivation. K4.2 must justify the time rule against the full machine model. Never classify other enabled instructions as traps to simplify the load proof. K3.6 still owns their full coverage. A missing result, exceeded limit or failed probe keeps K0.12 open and blocks K1.1 and K3.1. A decision to proceed covers the instruction proof route only. K4.2 must still qualify the timed model.
+Record time and resource limits for proof replay and a one-instruction change before running the experiments. K0.12 requires all K0.7–K0.10 and K0.12 proofs within those limits, a complete assumption report, the expected control results and a recorded decision to proceed.
 
-## First 72 hours
+Check both placement obligations, the trace decoder, protection denial, timer delivery and the full symbolic load class. Include PMP configuration and address writes, readback, any required fence and the derivation of the acknowledgement bound in ticks. The decoder must distinguish other enabled instructions from illegal encodings. Never classify other enabled instructions as traps to simplify the load proof. K3.6 covers those classes.
 
-* **Day 1** — Try K0.1–K0.3. Export the exact checker assumptions and count every manually supplied fact. The most useful result is a checked instruction at its linked address.
-* **Day 2** — Try K0.4–K0.6. Check the model against the selected target's trap and protection semantics. Record unsupported configuration options and any model changes needed.
-* **Day 3** — Attempt K0.7–K0.10. K0.9 can proceed from K0.7 independently of the QEMU decoder. Begin K0.12 once those branches join. Defer the route decision until the second placement, universal address-dependent instruction, decoder, denial, timer and symbolic load proofs are complete. Rebuild in a fresh directory and collect proof time, proof maintenance effort after a one-instruction change and observer limitations.
-
-K0.11 branches from K0.2 for the configuration work. It need not delay the instruction experiment. Universal placement coverage is required for every placement in the declared family. Two bases test feasibility and cannot establish the general result.
-
-These are experiment timeboxes. If the proof route fails, record the last checked statement, the first missing semantic rule and a smaller reproducer. Resolve that before adding more privileged code. K1 and K2 must establish the real PMP conditions. K0.5–K0.8 use a deliberately restricted fixture. K0.10 and K3 replace that interrupt premise. For the timer case set the individual enable in `mie`, ensure the source is not delegated and distinguish pending `mip` from delivery. Clearing `mstatus.MIE` alone does not mask machine interrupts while executing U-mode. Check delivery immediately after privilege returns. [RISC-V machine-level specification](https://docs.riscv.org/reference/isa/v20240411/priv/machine.html)
-
-The single-arrival model includes late arrival during the last instruction. Extend the observation through acknowledgement and the next safe return. Allow repeat trap entries due to delayed clearing of the timer pending bit. Prove they produce no second logical expiry. K3 and K4 must still cover arbitrary repeated arrivals and the real timer device. [Machine timer semantics](https://docs.riscv.org/reference/isa/v20240411/priv/machine.html)
+A missing result, exceeded limit or failed experiment keeps K0.12 open and blocks K1.1 and K3.1. If the route fails, record the last checked statement, the first missing semantic rule and a smaller reproducer. Resolve the failure before adding privileged code. A decision to proceed covers only the instruction proof route. K4.2 must still qualify the timed model and justify the step-to-tick rule against the full machine model.

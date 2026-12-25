@@ -2,7 +2,9 @@
 
 [Roadmap](../../ROADMAP.md) · [Step rules](../proofs.md)
 
-**Exit** — Boot three minimal contexts. Switch, fault and resume without transferring private state or access. Demonstrate each required platform denial on the checked image. A controlled return to a user program is the only path out of M-mode.
+**Exit criteria**
+
+Boot three minimal contexts. Prove that switches, faults and resumption preserve the separation of private state and access rights. Demonstrate each required platform denial on the checked image. Prove that only a controlled return to a user program can leave M-mode.
 
 | ID | Needs | Implement | Prove | Control |
 | --- | --- | --- | --- | --- |

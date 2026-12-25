@@ -2,7 +2,9 @@
 
 [Roadmap](../../ROADMAP.md) · [Step rules](../proofs.md)
 
-**Exit** — Establish a bounded time to the next reservation under a stated machine timing model. This step proves the scheduling contract. K6 supplies the real service cost and K7 proves peer progress on the integrated system.
+**Exit criteria**
+
+Prove the scheduling contract, including a bound on the time to the next reservation under the stated machine timing model. K6 must establish the linked service cost and K7 must prove peer progress on the integrated system.
 
 ## Proposed schedule
 

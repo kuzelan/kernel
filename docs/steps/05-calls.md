@@ -2,7 +2,9 @@
 
 [Roadmap](../../ROADMAP.md) · [Call contract](../contract.md) · [Step rules](../proofs.md)
 
-**Exit** — Clients get one call operation and one pending slot each. S can receive and reply only while available during the matching service reservation. All other user operations either have defined harmless effects or fail. The kernel still knows nothing about keys or grant decisions.
+**Exit criteria**
+
+Give each client one call operation and one pending slot. Permit S to receive and reply only while available and only during the matching service reservation. Prove that all other user operations have defined harmless effects or fail. Keep key interpretation and grant decisions outside the kernel.
 
 Prove the machine paths for every admitted layout under Structural with the stated service and timing contracts. No transport lemma may assume a particular grant value or a successful read. Use a fixed register ABI. A proposed assignment is operation in `a7`, label in `a0`, word count in `a1`, payload in `a2–a3`, reserved transport flags in `a4`, and kernel-supplied caller in `a5` on service entry. Freeze exact output, preserved, cleared and error registers in K5.1. No user pointers, shared buffers or destination arguments.
 
