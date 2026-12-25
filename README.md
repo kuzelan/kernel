@@ -6,7 +6,7 @@ The proposed kernel identifies the caller and reserves time for each client and 
 
 ## What has been proved
 
-The maintainer has accepted [K0.1](evidence/K0.1.md) for a finite model of user-mode memory permissions and [K0.2](evidence/K0.2.md) for the [candidate machine specification](docs/k02-profile.md) and abstract handoff model. **There is no running kernel, verified image or accepted M5 result yet.**
+The maintainer has accepted [K0.1](evidence/K0.1.md) for a finite model of user-mode memory permissions, [K0.2](evidence/K0.2.md) for the [candidate machine specification](docs/k02-profile.md) and abstract handoff model, and [K0.3](evidence/K0.3.md) for one linked RV64 ADDI. **There is no running kernel, verified kernel image or accepted M5 result yet.**
 
 In the K0.1 model, client A may write its own data. If A tries to read B’s private data, the permission check returns `false`. The [Lean proof](proof/k01/Authority.lean) covers all 90 combinations of three roles, three operations and ten objects. The theorem `authority_exact` shows that the decision function allows exactly the 14 permissions in a separately written list.
 
@@ -14,11 +14,13 @@ One [negative control](evidence/K0.1.md#fixed-counterexamples) gave A permission
 
 The [handoff model](proof/k02/Profile.lean) checks the state before the first trusted instruction. Consider two changes to a matching state with full evidence. Locking physical memory protection slot 15 while it stays inactive violates the entry requirements even with boot code access intact. Losing the ability to fetch the boot code puts the state outside the minimum conditions for local checks.
 
+Under the stated entry, bus, device and loader premises, the [K0.3 proof](evidence/K0.3.md) covers the fetch and retirement of one linked ADDI at `0x80000000` in the pinned, translated and repaired Sail model. The proof accounts for the register and program counter updates, the pending bit, the retirement counter and the ordered callback sites. Relinking with x6 as the destination made the fixed x5 theorem fail in both proof environments.
+
 All 16 [QEMU qualification checks](docs/k02-profile.md#target-qualification-checklist) remain open. Boot and processor enforcement remain unproved.
 
 ## Where to start
 
-* The [roadmap](ROADMAP.md) traces the work from the first linked instructions to M5, the shared-kernel acceptance criteria. The next step in order, [K0.3](docs/steps/00-foundation.md), is to prove the effect of one linked RV64 integer instruction.
+* The [roadmap](ROADMAP.md) traces the work from the first linked instructions to M5, the shared-kernel acceptance criteria.
 * The [research comparison](docs/research.md) explains where the read policy and M5 tests come from. This implementation has its own proof and release history. It inherits no seL4 results and needs no separate research checkout.
 * The [K0.1 reproduction instructions](evidence/K0.1.md#reproduction) identify the pinned Lean toolchain and the commands for checking the proof, changing individual permissions and replaying the original. With the pinned toolchain installed, run [`./dev verify K0.1`](docs/harness.md#replay-k01) to replay the proof and all three controls.
 
