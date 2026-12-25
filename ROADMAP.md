@@ -1,6 +1,6 @@
 # Kuzelan Kernel · Roadmap to M5
 
-**90 planned increments across eight stages. None accepted yet.** Start with [K0.1 and the first 72 hours](docs/steps/00-foundation.md). Each row specifies a change, a mathematical obligation and a control designed to expose an incorrect result.
+**90 planned increments across eight stages.** The maintainer has accepted [K0.1](evidence/K0.1.md) for the finite U-mode memory model only. [K0.2](docs/steps/00-foundation.md) is the next open row. Each row specifies a change, a mathematical obligation and a control designed to expose an incorrect result.
 
 **Destination** — One single-hart RV64 kernel runs two isolated clients and a store service. For every deployment in the independently defined [supported family](docs/contract.md#acceptance-and-existence), prove a certified, bootable image exists. For every accepted image and admissible entry, prove the M5 guarantees under their stated assumptions. For confidentiality, compare pairs of instances. Each released image must also pass independent configuration checks and live trials.
 
@@ -32,7 +32,7 @@ The **Needs** column defines direct prerequisites. Stage numbers give a reading 
 | K0.11, K0.12 | K1.1–K1.12 PMP and K3.1 context representation | K2.6 trusted entry and K3.2 actual traps |
 | K2.4 (requires K5.1) | K5.2–K5.3 route and pending-state model, K6.5 issuance and diagnostic certificates after K2.5 and K6.4 | K4.6 admission, K5.4 linked call and K6.6 service memory |
 
-Follow the [AI principles](docs/ai-development.md) and [harness guide](docs/harness.md). Use `./dev check` to validate the plan, `./dev packet K0.1` to prepare work, and `./dev matrix` to trace the release gates. The graph includes cross-stage prerequisites. K7.7 and K7.8 may proceed after K7.5 while K7.6 remains open. Every branch must rejoin at K7.10.
+Follow the [AI principles](docs/ai-development.md) and [harness guide](docs/harness.md). Use `./dev check` to validate the plan, `./dev packet K0.2` to prepare work, and `./dev matrix` to trace the release gates. The graph includes cross-stage prerequisites. K7.7 and K7.8 may proceed after K7.5 while K7.6 remains open. Every branch must rejoin at K7.10.
 
 Use a [review record per increment](docs/proofs.md#record-format). A proof of the pure read function can close its own row while the target implementation remains open. A passing QEMU demonstration cannot close a machine proof. Treat changes to assumptions like changes to code.
 

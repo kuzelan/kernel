@@ -23,7 +23,7 @@ Use one row per line in the five-column step tables. Separate dependency IDs wit
 
 ## Rehearse the workflow
 
-These commands exercise the roadmap checker alone. Use the dedicated `rehearsal` label to keep them separate from K0.1 evidence. K0.1 remains open. The middle command deliberately makes a self-dependency in a fresh copy. Run the lines individually and expect the middle command to exit nonzero.
+These commands exercise the roadmap checker alone. Use the dedicated `rehearsal` label to keep them separate from the [K0.1 model proof](../evidence/K0.1.md). The middle command deliberately makes a self-dependency in a fresh copy. Run the lines individually and expect the middle command to exit nonzero.
 
 ```sh
 ./dev trial K0.1 rehearsal -- ./dev matrix
