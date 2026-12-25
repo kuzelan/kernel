@@ -1,0 +1,586 @@
+{
+  "archives": {
+    "binutils/zig-aarch64-macos-0.14.1.tar.xz": "39f3dc5e79c22088ce878edc821dedb4ca5a1cd9f5ef915e9b3cc3053e8faefa",
+    "rocq/cmake.tgz": "3be85f5b999e327b1ac7d804cbc9acd767059e9f603c42ec2765f6ab68fbd367",
+    "rocq/opam/repo/default.tar.gz": "484f588fa7969a1f4f0cf148f3606996a17a651b42329c65a03354b0602344a5",
+    "rocq/opam/repo/rocq-released.tar.gz": "891770f685971989b4600baffdd9d482ed5f7a6995b98c23ddfe2e7d55f266af",
+    "rocq/upstream.tgz": "f0c4a6152501b4d8f889ac615411b3561277f8664546283d848a6c5db0230dcd",
+    "rocq/z3.zip": "ee0afc8a316653cf3b81a6aeb715d69fe910b761465d2e9f0d8d42de2e6bc44b"
+  },
+  "download-cache": {
+    "md5/20/2075c56715539b3b8f54ae65cc808b8c": {
+      "sha256": "28daf7dc280205290bcfd66d06b4e5a2d0dfc0f86943d9405c7433c1f7a894a5",
+      "symlink": null
+    },
+    "md5/2f/2fd2970c293c36222a6d299ec155823f": {
+      "sha256": "54a30735f1f271a2531526747e75716f4490dd7bc1546efd6498ccfe3cc4d6fb",
+      "symlink": "../../sha256/54/54a30735f1f271a2531526747e75716f4490dd7bc1546efd6498ccfe3cc4d6fb"
+    },
+    "md5/3e/3e969b841df1f51ca448e6e6295cb451": {
+      "sha256": "79f2a1a5044a91350a0eb6ce12e261a72a2855c094c425cddf3860e58c486678",
+      "symlink": "../../sha256/79/79f2a1a5044a91350a0eb6ce12e261a72a2855c094c425cddf3860e58c486678"
+    },
+    "md5/44/449216484e93e5691c76f14c87c5a711": {
+      "sha256": "3eddd10895d7abe792bdfb3af39af169d4aaacc41b4a4e9a11250f60bcd6ebf0",
+      "symlink": null
+    },
+    "md5/8e/8e50c5e2517d3463b3aad649748cafd7": {
+      "sha256": "6e4fd93f4cce6bad0ed3c08afd0248dbe7d7817109281de6294e5b5ef5597051",
+      "symlink": "../../sha256/6e/6e4fd93f4cce6bad0ed3c08afd0248dbe7d7817109281de6294e5b5ef5597051"
+    },
+    "md5/c0/c0a50fb1f6ffe7a48bf8600e83ae6d38": {
+      "sha256": "a9ad8d84a08961159653a978db92d10f694510182b206cacb96d5c9f63b5121e",
+      "symlink": "../../sha256/a9/a9ad8d84a08961159653a978db92d10f694510182b206cacb96d5c9f63b5121e"
+    },
+    "md5/ca/ca770e5806032a96131b670f6e07f146": {
+      "sha256": "d6899935ccabf67f067a9af3f3f88d94e310075d13c648fa03ff498769ce039d",
+      "symlink": null
+    },
+    "md5/e9/e993231085db95ab011ffe0cd606d9dd": {
+      "sha256": "69f0414b047d1d5b3507eb8277cd328a60d430bdff51de912b47adb2c25de4f3",
+      "symlink": null
+    },
+    "sha256/0b/0b223ed83f521ad87eaacd88186390fbaf0b944f63c6a04a3ebdf96a1ff5a60c": {
+      "sha256": "0b223ed83f521ad87eaacd88186390fbaf0b944f63c6a04a3ebdf96a1ff5a60c",
+      "symlink": null
+    },
+    "sha256/1d/1d706779fa8405769a1ae667e4baaf4220ed87ec9d8be9d4fea0cf75bd79013b": {
+      "sha256": "1d706779fa8405769a1ae667e4baaf4220ed87ec9d8be9d4fea0cf75bd79013b",
+      "symlink": null
+    },
+    "sha256/2d/2d0f8090951a97a2c0e5b8a11e90096c0e1791d2e471e4a67f87e3b974044cd0": {
+      "sha256": "2d0f8090951a97a2c0e5b8a11e90096c0e1791d2e471e4a67f87e3b974044cd0",
+      "symlink": null
+    },
+    "sha256/35/35cd03fc4193969b1cce01190340e5c129c1ba8f02242a9e6dff4b83be118759": {
+      "sha256": "35cd03fc4193969b1cce01190340e5c129c1ba8f02242a9e6dff4b83be118759",
+      "symlink": null
+    },
+    "sha256/54/54a30735f1f271a2531526747e75716f4490dd7bc1546efd6498ccfe3cc4d6fb": {
+      "sha256": "54a30735f1f271a2531526747e75716f4490dd7bc1546efd6498ccfe3cc4d6fb",
+      "symlink": null
+    },
+    "sha256/5d/5db9dcbd939153942a08581fabd846d0f3f2b8c67fe68b855127e0472d4d1859": {
+      "sha256": "5db9dcbd939153942a08581fabd846d0f3f2b8c67fe68b855127e0472d4d1859",
+      "symlink": null
+    },
+    "sha256/60/6023e1642631f08f678eb5725820879ed7bb5a3ffee777cdedebc28c1f85fadb": {
+      "sha256": "6023e1642631f08f678eb5725820879ed7bb5a3ffee777cdedebc28c1f85fadb",
+      "symlink": null
+    },
+    "sha256/6e/6e4fd93f4cce6bad0ed3c08afd0248dbe7d7817109281de6294e5b5ef5597051": {
+      "sha256": "6e4fd93f4cce6bad0ed3c08afd0248dbe7d7817109281de6294e5b5ef5597051",
+      "symlink": null
+    },
+    "sha256/79/79f2a1a5044a91350a0eb6ce12e261a72a2855c094c425cddf3860e58c486678": {
+      "sha256": "79f2a1a5044a91350a0eb6ce12e261a72a2855c094c425cddf3860e58c486678",
+      "symlink": null
+    },
+    "sha256/83/83cd85f3af9d37d2da68205cf5ead34f347ce4518cc50705913fa844b24502a5": {
+      "sha256": "83cd85f3af9d37d2da68205cf5ead34f347ce4518cc50705913fa844b24502a5",
+      "symlink": null
+    },
+    "sha256/86/8651351518b092b4a2def4e08171c276152f92fb6a84a8b19b6b929ccdb44419": {
+      "sha256": "8651351518b092b4a2def4e08171c276152f92fb6a84a8b19b6b929ccdb44419",
+      "symlink": null
+    },
+    "sha256/87/87782e0887613d5ec3d52831762f4537cd46f4817b03ec37e80831f52a5b7f03": {
+      "sha256": "87782e0887613d5ec3d52831762f4537cd46f4817b03ec37e80831f52a5b7f03",
+      "symlink": null
+    },
+    "sha256/93/93b4e7157f6ba8feb61cfc5f86008efd2c59037ba78a017d92b4abf30632348f": {
+      "sha256": "93b4e7157f6ba8feb61cfc5f86008efd2c59037ba78a017d92b4abf30632348f",
+      "symlink": null
+    },
+    "sha256/99/99414da7609b92a02474ef4b49ecda15edc8cbba5229341b124e7e4695c39610": {
+      "sha256": "99414da7609b92a02474ef4b49ecda15edc8cbba5229341b124e7e4695c39610",
+      "symlink": null
+    },
+    "sha256/9f/9f99322c38b0889f5b1dafbb35ab31dc012ae98c4f98b0f740a89f943142d961": {
+      "sha256": "9f99322c38b0889f5b1dafbb35ab31dc012ae98c4f98b0f740a89f943142d961",
+      "symlink": null
+    },
+    "sha256/a9/a9ad8d84a08961159653a978db92d10f694510182b206cacb96d5c9f63b5121e": {
+      "sha256": "a9ad8d84a08961159653a978db92d10f694510182b206cacb96d5c9f63b5121e",
+      "symlink": null
+    },
+    "sha256/b0/b0956210863cc24f480203ba3c2ef06dfae5579536a05744364e7de58822b230": {
+      "sha256": "b0956210863cc24f480203ba3c2ef06dfae5579536a05744364e7de58822b230",
+      "symlink": null
+    },
+    "sha256/b3/b3f5ce301aa72c7032ef90be2332d72ff3962922c00ee2aec6bcade187a2f59b": {
+      "sha256": "b3f5ce301aa72c7032ef90be2332d72ff3962922c00ee2aec6bcade187a2f59b",
+      "symlink": null
+    },
+    "sha256/b5/b5cce325449aac746d5ca963d84688a627cca5b38d41e636cf71c68b60495b3e": {
+      "sha256": "b5cce325449aac746d5ca963d84688a627cca5b38d41e636cf71c68b60495b3e",
+      "symlink": null
+    },
+    "sha256/b6/b6cc5f98c2cfc23a7bc7774038621a2e7e7b94ed3d3080db40bc455a2575fc7a": {
+      "sha256": "b6cc5f98c2cfc23a7bc7774038621a2e7e7b94ed3d3080db40bc455a2575fc7a",
+      "symlink": null
+    },
+    "sha256/ee/eef172cb98282b7a8be182f3493f4687ed3a3f833d3c2707d07d188bf9dede37": {
+      "sha256": "eef172cb98282b7a8be182f3493f4687ed3a3f833d3c2707d07d188bf9dede37",
+      "symlink": null
+    },
+    "sha512/00/00c4e7c605e46c8fb4d24c40da0a9317e31e3ec723a7aac59546b1cfb180024cc76dbd27c2aca8d223047ad4b0a4bcd047443fc64a6e218a21931aaa672c3e71": {
+      "sha256": "b6cc5f98c2cfc23a7bc7774038621a2e7e7b94ed3d3080db40bc455a2575fc7a",
+      "symlink": "../../sha256/b6/b6cc5f98c2cfc23a7bc7774038621a2e7e7b94ed3d3080db40bc455a2575fc7a"
+    },
+    "sha512/0b/0b76a529454b00027b5768fa6ead1b8dda6bc3adab55f4288a702f4cc5d7b280be938cced6841b1556e8cf98f56ecc95b7b22006859d7a91f0ef852aea74e88c": {
+      "sha256": "9f99322c38b0889f5b1dafbb35ab31dc012ae98c4f98b0f740a89f943142d961",
+      "symlink": "../../sha256/9f/9f99322c38b0889f5b1dafbb35ab31dc012ae98c4f98b0f740a89f943142d961"
+    },
+    "sha512/25/257cdd5fb90337b3e3682cade1269c1d181f3124e569a731909f49bbfbe581ab529ac401472fb9ef57166ac34d8ebadfa6a32c93665f38f5a335982d5e5dc0e1": {
+      "sha256": "b0956210863cc24f480203ba3c2ef06dfae5579536a05744364e7de58822b230",
+      "symlink": "../../sha256/b0/b0956210863cc24f480203ba3c2ef06dfae5579536a05744364e7de58822b230"
+    },
+    "sha512/37/371b59c0dc35207f8e85a939f03ae63fc654df50540ed5e656c5a40c5062ebfdfb1e02cfd499074f9d0b43afc165606b57dec4c96a4ca44ee91d1c1dcfa4deaf": {
+      "sha256": "c14899fb9f9627f96fcde784829b53c014f4cd2e7633a697ac485ecb9ab8abd6",
+      "symlink": null
+    },
+    "sha512/53/5372418b2451ad44a91e8324926661b19fb402b7a33981977bc680be9d33f9c2ccaa2d2bf146c573fcfc5eb4d660cf06c6ac8278313ec52c560ee86b3fc5cfc6": {
+      "sha256": "87782e0887613d5ec3d52831762f4537cd46f4817b03ec37e80831f52a5b7f03",
+      "symlink": "../../sha256/87/87782e0887613d5ec3d52831762f4537cd46f4817b03ec37e80831f52a5b7f03"
+    },
+    "sha512/5a/5a03cac721d558b75d68888be0fab149bff7dd3e21a42ea7ac127e44d82b1d6b0454eb4fc9d2395815c5faecd66d4b553e6226508b788bd5a60530b457ecbd19": {
+      "sha256": "1d706779fa8405769a1ae667e4baaf4220ed87ec9d8be9d4fea0cf75bd79013b",
+      "symlink": "../../sha256/1d/1d706779fa8405769a1ae667e4baaf4220ed87ec9d8be9d4fea0cf75bd79013b"
+    },
+    "sha512/5c/5cb32dfa9a9f0ad375bfd89079e9b1422979f3c089f61ef2300ad9cc64fb1fc25ed1f86b0267eb017f12ae41a574a959df5bfa39ab22c2be2f1ac84c3c671bdf": {
+      "sha256": "b5cce325449aac746d5ca963d84688a627cca5b38d41e636cf71c68b60495b3e",
+      "symlink": "../../sha256/b5/b5cce325449aac746d5ca963d84688a627cca5b38d41e636cf71c68b60495b3e"
+    },
+    "sha512/6f/6fed1bb47425339bd0353a81a703dcbb2addf31cc7fe0f059d8891d13c7e110d5e304571b44060660285cfa322d9e351595bc2a7321296aed5255cc8d3bad0a5": {
+      "sha256": "1a0e226608ac84add6cd1f61a11637ea9db5e00e1551b2070945310078c9e031",
+      "symlink": null
+    },
+    "sha512/78/78cb68f35c0b975dd1e91bd83d5e33bcec1ee642431585d55864c483c70a032755dfcf21ec5697691e7e7554381ddb580639fd149e28ba6f74d04d2ee43d360d": {
+      "sha256": "8651351518b092b4a2def4e08171c276152f92fb6a84a8b19b6b929ccdb44419",
+      "symlink": "../../sha256/86/8651351518b092b4a2def4e08171c276152f92fb6a84a8b19b6b929ccdb44419"
+    },
+    "sha512/7c/7c58275cf9951283cf5051c2cf4c98084e8d562a8172a6379d9831a8fc95c9a19fc06710350217da2ea90fd2b17994142b10d1a9f8dab17b2bbf3e47e76c9f5f": {
+      "sha256": "3eddd10895d7abe792bdfb3af39af169d4aaacc41b4a4e9a11250f60bcd6ebf0",
+      "symlink": "../../md5/44/449216484e93e5691c76f14c87c5a711"
+    },
+    "sha512/82/82148a1fefec9493aaeac032c8d46b9548369d7fd90a57865e009a32c8a0eef950f0f8dbb52b74bb46880a590a0b49f2daa7ab4857233734aee8e383f5a164ec": {
+      "sha256": "b3f5ce301aa72c7032ef90be2332d72ff3962922c00ee2aec6bcade187a2f59b",
+      "symlink": "../../sha256/b3/b3f5ce301aa72c7032ef90be2332d72ff3962922c00ee2aec6bcade187a2f59b"
+    },
+    "sha512/83/83298218175c7a9ff7f0a304021287a2b9c20523cb16e1b8bf0ede81fa8e256a32b309626bc1553a5b46d68e44821524c27a5de0fb2f2d7f013025f61ce76519": {
+      "sha256": "0b223ed83f521ad87eaacd88186390fbaf0b944f63c6a04a3ebdf96a1ff5a60c",
+      "symlink": "../../sha256/0b/0b223ed83f521ad87eaacd88186390fbaf0b944f63c6a04a3ebdf96a1ff5a60c"
+    },
+    "sha512/89/8967986de2ab4ec5993f437b0a4206742adf37aa7a292a3bba0a04438d78539b84d001191e60b2d5bde98a695b38cba2593b7051f7749adbdb964a0df3c4b661": {
+      "sha256": "d6899935ccabf67f067a9af3f3f88d94e310075d13c648fa03ff498769ce039d",
+      "symlink": "../../md5/ca/ca770e5806032a96131b670f6e07f146"
+    },
+    "sha512/89/896d0ea829a36ccadba6628800369c1a3ab9e7c64dbda8b76331889c9db481cd64e137f467481ae80a8dd5fca45d748bfa71f58641806cc1bb1a007f8291789f": {
+      "sha256": "99414da7609b92a02474ef4b49ecda15edc8cbba5229341b124e7e4695c39610",
+      "symlink": "../../sha256/99/99414da7609b92a02474ef4b49ecda15edc8cbba5229341b124e7e4695c39610"
+    },
+    "sha512/8a/8a7f3e82dfa5699c8dda54dd5398c712f3ac4fe04f5208d43d8ba198fb8152de5f91cbb59c15c0a4ba010d4dfcc79f52e405bdd0abbf2798167e9e4216bcb3dd": {
+      "sha256": "5db9dcbd939153942a08581fabd846d0f3f2b8c67fe68b855127e0472d4d1859",
+      "symlink": "../../sha256/5d/5db9dcbd939153942a08581fabd846d0f3f2b8c67fe68b855127e0472d4d1859"
+    },
+    "sha512/90/90ea028ab46043c97e362ec83b2fa8f9b6e209f60264385bddf16856d7b2cfa1072e7013e8cc055651b9370f86729cdbee04b105f394e366090c248f5a70f07a": {
+      "sha256": "c7bec4536187ff8dc401efae828f1f5d1d4e3f32f46eca907ffa98f829011d00",
+      "symlink": null
+    },
+    "sha512/97/97faa80d63a398c2c6872e043d65b1b907bb01ec3ea42f35cf757b3457b8fa2b64475d1577000ce2dea2c3f93e59e36cc5af9864adacf47f92db96ecbe307a45": {
+      "sha256": "1ab6adc42dfc651ddc909604bae1a54ff5623cda837f93677a8b12aab9eec711",
+      "symlink": null
+    },
+    "sha512/aa/aafad186f328ae8dd4cc69af0f30c1a0b208cf5148a7a94c150099be03838503c5ec12918de26cd7f794b5a72f114bc1bae8d81058bd0ea10372a3b06818687e": {
+      "sha256": "69f0414b047d1d5b3507eb8277cd328a60d430bdff51de912b47adb2c25de4f3",
+      "symlink": "../../md5/e9/e993231085db95ab011ffe0cd606d9dd"
+    },
+    "sha512/b3/b316b034ba712f13c8727a890c5356a52119d6f5e7040273259109bfac6813c383670295942d39441b9b9e792f3b53250400da000bbe0c6848df5643e27018ac": {
+      "sha256": "eef172cb98282b7a8be182f3493f4687ed3a3f833d3c2707d07d188bf9dede37",
+      "symlink": "../../sha256/ee/eef172cb98282b7a8be182f3493f4687ed3a3f833d3c2707d07d188bf9dede37"
+    },
+    "sha512/d8/d81747ad0ac80df76ca0a45ac822f6c56424275150113c7745b9c15685ea9a00d3910ec8f473859315437886e5e1ea1ec03f583a0632ad45df6528190ad19d5e": {
+      "sha256": "83cd85f3af9d37d2da68205cf5ead34f347ce4518cc50705913fa844b24502a5",
+      "symlink": "../../sha256/83/83cd85f3af9d37d2da68205cf5ead34f347ce4518cc50705913fa844b24502a5"
+    },
+    "sha512/e5/e5566bedc651292ae54d47ba1cdbcfff48962012c1436d0f9ece49a71aa10a674affc092058b0edee56ab2a2405c545b78fde1c472c0b4704c8f58570a2f46cd": {
+      "sha256": "93b4e7157f6ba8feb61cfc5f86008efd2c59037ba78a017d92b4abf30632348f",
+      "symlink": "../../sha256/93/93b4e7157f6ba8feb61cfc5f86008efd2c59037ba78a017d92b4abf30632348f"
+    },
+    "sha512/e9/e918b9a0081f271e507c7a4f4d5d5a7cdf818ca51c52acec1bac85ddad5f6cad078cb3c568252fbcf5401c2d75323ed8f50fdd881bda1c9632840320408393ae": {
+      "sha256": "2ba6857f2991b7f69368e8db818b163d31cf5a367f15f5953bf8f01a77b3d4fc",
+      "symlink": null
+    },
+    "sha512/f7/f7c16e4036a1440a6a8d13707a43f0f9f9db0c68489215f948cc300b6a164dba5bf852e58f89503e9d9f38180ee658d9478156ca1a1ef64d6861eec5f9cf43d2": {
+      "sha256": "28daf7dc280205290bcfd66d06b4e5a2d0dfc0f86943d9405c7433c1f7a894a5",
+      "symlink": "../../md5/20/2075c56715539b3b8f54ae65cc808b8c"
+    },
+    "sha512/fa/fa2070a5f5d30b2cc422937ac4158bb087134a69d47fa15df403afb1c0c60a73dd436c949faa8d44e0b65bdee039779d86191b55085b717253f91ef20a69ef98": {
+      "sha256": "6023e1642631f08f678eb5725820879ed7bb5a3ffee777cdedebc28c1f85fadb",
+      "symlink": "../../sha256/60/6023e1642631f08f678eb5725820879ed7bb5a3ffee777cdedebc28c1f85fadb"
+    }
+  },
+  "packages": {
+    "base-bigarray.base": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "6588f15cd2501e66a16b7a4fcf22d9abacfa7ff632c3e4857f91b9abfcfb0778"
+      },
+      "repository": "repo-default"
+    },
+    "base-bytes.base": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "0a7ed34c742ddc72e8fed9b16314091884b60a758ff0d32f6ee140b857df9506"
+      },
+      "repository": "repo-default"
+    },
+    "base-domains.base": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "60f1cd4386e858276eb368c4d0084b12ec269804b37be5777feb9ccfc326268f"
+      },
+      "repository": "repo-default"
+    },
+    "base-nnp.base": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "4b10c563824ac2d47094dfbbf48d56e3a708be5ca2439bf3d0e8d2ff6c4697b5"
+      },
+      "repository": "repo-default"
+    },
+    "base-threads.base": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "a5b244c2c60ab1bf3bd88ee1afe92633995a0175357f97ce1eb71823aee2b4fa"
+      },
+      "repository": "repo-default"
+    },
+    "base-unix.base": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "1d2840a3234a0779097702bc1cbea68d33efbdbb6045fdc3982171678faea094"
+      },
+      "repository": "repo-default"
+    },
+    "base64.3.5.2": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "c393b2c2aa299c544ffd5593a9967e6104668ac4f49dbfc4ec8470f64721fd27"
+      },
+      "repository": "repo-default"
+    },
+    "conf-findutils.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "bf62672d3cbf2ff9c54b45444d0bd049f3ed33549e90da2df1057ad38699ee95"
+      },
+      "repository": "repo-default"
+    },
+    "conf-gmp.5": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "0b84f83c98bc73e52fe57b44dc5f7eef62def903cda780ce4d3123756a86d5b1"
+      },
+      "repository": "repo-default"
+    },
+    "conf-pkg-config.5": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "7826bafd660abb2925edb6821518c34aeee31eab692a45345c7331dc58a69816"
+      },
+      "repository": "repo-default"
+    },
+    "csexp.1.6.0": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "73d7814db9b8d9420703f8b041c5450fc8048af576592f7e40af878fc898efd0"
+      },
+      "repository": "repo-default"
+    },
+    "dune-private-libs.3.23.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "54d4f457845e1393196bcdab5807b98031d2f82b9305bab9642ba5512a8aec5e"
+      },
+      "repository": "repo-default"
+    },
+    "dune-site.3.23.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "51733fbb376e8f3c7e5a0aef019fa4d053353eca425a5419b9f31b0144a7537d"
+      },
+      "repository": "repo-default"
+    },
+    "dune.3.23.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "6b22a7fa7909da634b59fecb980b513c46dfa1888df02ea76e017f202578eb6e"
+      },
+      "repository": "repo-default"
+    },
+    "dyn.3.23.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "db618d56a4fcddaf29ecdef57b2585254378e4dd8692acee147fc4088f0089ab"
+      },
+      "repository": "repo-default"
+    },
+    "fs-io.3.23.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "d269521dae5e8ef18e2ecc6b18c95bb1c79f245bf7015fe807328f73eb072d99"
+      },
+      "repository": "repo-default"
+    },
+    "lem.2026-05-01": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "baa7a5ce91651ebaca236fe7ec987c5f53a8d858d365b584753a9bff6636de6c"
+      },
+      "repository": "repo-default"
+    },
+    "libsail.0.20.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "67ebb84e18228c0ce28cdab398e740b8fcbbedae0e0a5861bd4062c3f187aaf1"
+      },
+      "repository": "repo-default"
+    },
+    "linenoise.1.5.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "2fc9f3a21ada162b627518b923ab617f09b7e1f89451b475c5796316faac6fae"
+      },
+      "repository": "repo-default"
+    },
+    "linksem.0.8": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "838d6565481cea6edb34b49a9f206d8d9b997201b3408085f80003e93f0d4598"
+      },
+      "repository": "repo-default"
+    },
+    "menhir.20260209": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "3e6d0eb2ab9f55919c85fe7dad59c5a47d9a00de9c25fb13c1d2d9d9535d6ae0"
+      },
+      "repository": "repo-default"
+    },
+    "menhirCST.20260209": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "be6f0a8e689874e3abad1c84ad6077c39c9588d0815b1702ebbcd7540bae6fe4"
+      },
+      "repository": "repo-default"
+    },
+    "menhirGLR.20260209": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "50be5cfd852901aebae8f14cb0ac420afdbb1c94fb53fe81b25214ad342aec1f"
+      },
+      "repository": "repo-default"
+    },
+    "menhirLib.20260209": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "c2bed0c21ebcd9e52ff6c5343cd05f17dcb7559223316afc3c9be1b9a42113e3"
+      },
+      "repository": "repo-default"
+    },
+    "menhirSdk.20260209": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "d156371771edf0ddc552dd3e251b2df8bd815a7553f0947100dfe39f67b09397"
+      },
+      "repository": "repo-default"
+    },
+    "num.1.6": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "eedda5ca27861ae8c920827b074edb5a1f52477589478ec0f5bf6970a63e4b75"
+      },
+      "repository": "repo-default"
+    },
+    "ocaml-base-compiler.5.2.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "bb60c93ca90bfb7709ceab2e3c5ebbfba0aee7cc51efb1cc4b3155ae98880315"
+      },
+      "repository": "repo-default"
+    },
+    "ocaml-config.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "eac491c01bd4de3e78443d55bd9948e107c9ad4c80b5d0f4c63de778b601aae3"
+      },
+      "repository": "repo-default"
+    },
+    "ocaml-options-vanilla.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "d271068148aa219002a1f16dd934115b97d0bb8459cb31e270b3715e5f8eef37"
+      },
+      "repository": "repo-default"
+    },
+    "ocaml.5.2.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "5bf450b0f9aa7b462df70795669f07d63d81d12b38e96b7e16c7ba21ae483242"
+      },
+      "repository": "repo-default"
+    },
+    "ocamlbuild.0.16.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "de1f5bf2745606bea4ce99dd8f0c86cf62a61e64f0cab383e6c58d5822663f0e"
+      },
+      "repository": "repo-default"
+    },
+    "ocamlfind.1.9.8": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "b6180836d0c101bb4d2f029196ad194090ab9fc7549a0b514408b820e11e142b"
+      },
+      "repository": "repo-default"
+    },
+    "ocamlgraph.2.2.0": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "85b6881baaa296ea0b706d37f8abba0b53a0208984573b37aef1ea8d1b47c724"
+      },
+      "repository": "repo-default"
+    },
+    "omd.1.3.2": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "d12f6a0b8b6cf889de836d002b32a4260a97bc6cb8b57a45b8f7742c6f14c184"
+      },
+      "repository": "repo-default"
+    },
+    "ordering.3.23.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "ce67dfb8f4db33b7535e3f93dabf3f32b996626806f1cb71cfb0257789dc484e"
+      },
+      "repository": "repo-default"
+    },
+    "ott.0.34": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "5639f8fa16a76a9dbf348f4c9aa8a02bde730a4d5a82ec630164c6b3480a8bb6"
+      },
+      "repository": "repo-default"
+    },
+    "pp.2.0.0": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "18ad945de750f1607922e6d239d17e5205afa6d8bf3de23ce8355d07fe428d8c"
+      },
+      "repository": "repo-default"
+    },
+    "pprint.20230830": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "8a8404c1e8988009779fa98183a3bb8c8c9286be7c261e1a6fc4b4bc99a66fda"
+      },
+      "repository": "repo-default"
+    },
+    "rocq-core.9.1.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "03b07c94153b443e2bc90176966a61b2b4bcecff29b922a46b1c033b548f55dc"
+      },
+      "repository": "repo-default"
+    },
+    "rocq-runtime.9.1.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "98d73008087d31c8d99506f1756ca9b0ecfbf5835020e972273de3069d6f22f9"
+      },
+      "repository": "repo-default"
+    },
+    "rocq-sail-stdpp.0.20.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "b833009b82d8a673f09ff276287bce1ccc8220592652aadd6521c815908c4ea8"
+      },
+      "repository": "repo-rocq"
+    },
+    "rocq-stdlib.9.0.0": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "6ab3b7adfbb75f181b51cf5a7b756dae98f914ee69e8e0e4a7939f01826e1070"
+      },
+      "repository": "repo-default"
+    },
+    "rocq-stdpp-bitvector.1.13.0": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "626e972a6ba09eac906e3d654ffb55c17fbc581534bb96fd0b86d88cd5b0db9d"
+      },
+      "repository": "repo-rocq"
+    },
+    "rocq-stdpp.1.13.0": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "b1d02ef7283ca38801d3b87cb3a54eee12724cc9244a29f1331c2aad876ba831"
+      },
+      "repository": "repo-rocq"
+    },
+    "sail.0.20.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "3f17b71e3be138ab0347aa8dffc73c315260ebbb31335dffc6e86c98fc5a1c93"
+      },
+      "repository": "repo-default"
+    },
+    "sail_c_backend.0.20.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "983c6cc6b9c3abcae4a15a9abfcf50ac65f3fd1c8a5f2a5baaebe984beb84c0f"
+      },
+      "repository": "repo-default"
+    },
+    "sail_coq_backend.0.20.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "4157f059a55f4e3a58542d0ab4b4a9a765f2003cdd4ea220e4f3ec44cf443142"
+      },
+      "repository": "repo-default"
+    },
+    "sail_doc_backend.0.20.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "b73450fb20df352d996a7185463921c71bfcfd7e0556254416effe567a068787"
+      },
+      "repository": "repo-default"
+    },
+    "sail_latex_backend.0.20.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "b279c48d9f81b3e5708f8d548e4a9a38cd64116781b808a0b233dc780fc6eef7"
+      },
+      "repository": "repo-default"
+    },
+    "sail_lean_backend.0.20.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "e6c9e4250c331b2bb51262b89edb67840269ee09d66688cde42299bc6026b949"
+      },
+      "repository": "repo-default"
+    },
+    "sail_lem_backend.0.20.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "5363b7199febcb336631fd7c6a08c966a2d33911bba4728579ab13de7fe5e010"
+      },
+      "repository": "repo-default"
+    },
+    "sail_maker.0.20.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "2f5feaeba2279e10b688751447b1146b4725fb40d9c83a2b6e048d5e0ed5b329"
+      },
+      "repository": "repo-default"
+    },
+    "sail_ocaml_backend.0.20.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "ab2b80a9656b8d54bc0e5bfc8b1cd2553fb0ed402c6f79cd5128d012f1dff112"
+      },
+      "repository": "repo-default"
+    },
+    "sail_output.0.20.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "eb4ec99f823e0b4ef6cd65edccbbdc7a03a7214ef911908603f46d6fd41ae719"
+      },
+      "repository": "repo-default"
+    },
+    "sail_smt_backend.0.20.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "63a5d421fe62647295483292c1f1c09122da5b04f5856885b11a1774289dc916"
+      },
+      "repository": "repo-default"
+    },
+    "sail_sv_backend.0.20.3": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "9c764d4998900c1ee34321fe3c6d0618c601f932a029827a5e08f262b4a0f66a"
+      },
+      "repository": "repo-default"
+    },
+    "stdune.3.23.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "02f91524ed7b93d0b17fbcc0ddb3e511e1541c7de0d54c4f0e7a4c168ce3367b"
+      },
+      "repository": "repo-default"
+    },
+    "top-closure.3.23.1": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "79580a7723c645f60f81fcb7e3f3c91ad5aadb6044424e5b910a3339bb075650"
+      },
+      "repository": "repo-default"
+    },
+    "yojson.3.0.0": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "41a25f885b8ab0ae3276ac1797bf68b43d994c0134d66b5aa84b3638ded29eaa"
+      },
+      "repository": "repo-default"
+    },
+    "zarith.1.14": {
+      "package_recipe_and_auxiliary_files": {
+        "opam": "9c859185d289c38dcb1c216aea751afa28bebf5d653e8af3d10aabb252ebe4bb"
+      },
+      "repository": "repo-default"
+    }
+  }
+}

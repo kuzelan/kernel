@@ -1,0 +1,18 @@
+--- a/pretty_print_coq.ml
++++ b/pretty_print_coq.ml
+@@ -4420,3 +4420,14 @@
+   let add_reg_typ env (typ_map, regs_map) (typ, id, has_init) =
+-    let typ_id = State.id_of_regtyp IdSet.empty typ in
++    (* Name option-of-pair registers individually. The original type and
++       register still feed the ordinary map and all generated definitions. *)
++    let typ_id =
++      match typ with
++      | Typ_aux (Typ_app (opt, [A_aux (A_typ (Typ_aux (Typ_tuple [_; _], _)), _)]), _)
++        when string_of_id opt = "option" -> prepend_id "k03_pair_" id
++      | _ ->
++          let key = State.id_of_regtyp IdSet.empty typ in
++          if String.starts_with ~prefix:"k03_pair_" (string_of_id key) then
++            failwith "Rocq register type name collides with reserved k03_pair_ prefix";
++          key
++    in
+     (Bindings.add typ_id typ typ_map, Bindings.update typ_id (opt_cons id) regs_map)
