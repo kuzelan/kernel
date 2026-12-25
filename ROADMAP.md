@@ -1,6 +1,6 @@
 # Kuzelan Kernel · Roadmap to M5
 
-**90 planned increments across eight stages.** The maintainer has accepted [K0.1](evidence/K0.1.md) for the finite user-mode memory model only. [K0.2](docs/steps/00-foundation.md) is the next open step. Processor enforcement and all five [M5 criteria](docs/research.md#m5-acceptance-requirements) remain open.
+**90 planned increments across eight stages.** The maintainer has accepted [K0.1](evidence/K0.1.md) for the finite user-mode memory model and [K0.2](evidence/K0.2.md) for the candidate machine specification and abstract handoff model. [QEMU qualification](docs/k02-profile.md#target-qualification-checklist), boot, processor enforcement and all five [M5 criteria](docs/research.md#m5-acceptance-requirements) remain open.
 
 ## Design and proof scope
 

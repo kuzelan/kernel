@@ -8,7 +8,7 @@ Prove that for any admissible pair of domains, the linked PMP switch routine eit
 
 Use only the relevant grant-independent [Structural premises](../contract.md#acceptance-and-existence). State the layout quantifier for each linked routine. Prove correspondence for every admitted placement, with no hidden constant base.
 
-Use the [RISC-V machine-level specification](https://docs.riscv.org/reference/isa/v20240411/priv/machine.html) for PMP priority, partial accesses, write behaviour and synchronisation. Pin the matching revision in K0. An RV64 register's width does not define the physical address width. Where page-based translation is implemented, include the required full `SFENCE.VMA` after changing PMP even when running Bare.
+Use [RISC-V Machine-Level ISA 1.12 §§3.7.1–3.7.2](https://docs.riscv.org/reference/isa/v20211203/_attachments/riscv-privileged.pdf#nameddest=subsection.3.7.1) for PMP priority, partial accesses, write behaviour and synchronisation. Pin the executable semantics in K0.3 to match the [K0.2 specification baseline](../k02-profile.md#specification-baseline). An RV64 register's width does not define the physical address width. Where page-based translation is implemented, include the required full `SFENCE.VMA` after changing PMP even when running Bare.
 
 | ID | Needs | Implement | Prove | Control |
 | --- | --- | --- | --- | --- |
