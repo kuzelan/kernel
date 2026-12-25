@@ -16,7 +16,7 @@ One [negative control](evidence/K0.1.md#fixed-counterexamples) gave A permission
 
 * The [roadmap](ROADMAP.md) traces the work from the first linked instructions to M5, the shared-kernel acceptance criteria. The next open step, [K0.2](docs/steps/00-foundation.md), is to define the machine profile and entry conditions for the first target, QEMU.
 * The [research comparison](docs/research.md) explains where the read policy and M5 tests come from. This implementation has its own proof and release history. It inherits no seL4 results and needs no separate research checkout.
-* The [K0.1 reproduction instructions](evidence/K0.1.md#reproduction) identify the pinned Lean toolchain and the commands for checking the proof, changing individual permissions and replaying the original.
+* The [K0.1 reproduction instructions](evidence/K0.1.md#reproduction) identify the pinned Lean toolchain and the commands for checking the proof, changing individual permissions and replaying the original. With the pinned toolchain installed, run [`./dev verify K0.1`](docs/harness.md#replay-k01) to replay the proof and all three controls.
 
 ## Inspect the roadmap locally
 

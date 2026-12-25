@@ -1,5 +1,7 @@
 """Exercise the harness in disposable repositories. No proof assistant is run."""
 
+from contextlib import redirect_stderr, redirect_stdout
+import fcntl
 import hashlib
 import json
 import os
@@ -10,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dev
@@ -44,11 +47,55 @@ class Harness(unittest.TestCase):
     def test_packet_and_impact(self):
         steps = dev.plan(self.root)
         self.assertIn(steps['K0.1'].control, dev.packet(steps, 'K0.1'))
+        self.assertEqual(self.cli('packet', 'K0.1').stdout, dev.packet(steps, 'K0.1'))
         self.assertEqual(dev.impact(steps, 'K0.1').split(', '), list(steps))
         self.assertEqual(dev.impact(steps, dev.FINAL), dev.FINAL)
         result = self.cli('packet', 'K99')
         self.assertEqual(result.returncode, 1)
         self.assertIn('unknown step K99', result.stderr)
+
+    def test_role_packets(self):
+        self.init_git()
+        plain = self.cli('packet', 'K0.2').stdout
+        for role, action in [('spec-reviewer', 'Derive an independent oracle'),
+                             ('implementer', 'Freeze the requirement'),
+                             ('reviewer', 'Review the full diff, untracked files')]:
+            with self.subTest(role=role):
+                result = self.cli('packet', 'K0.2', '--role', role)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(result.stdout.endswith(plain))
+                for text in (action, str(self.root), 'unborn` (dirty)', 'applicability',
+                             'evidence/K0.1.md (missing)', 'grants no permissions'):
+                    self.assertIn(text, result.stdout)
+        (self.root / 'evidence').mkdir()
+        (self.root / 'evidence/K0.1.md').write_text('private content', encoding='utf-8')
+        result = self.cli('packet', 'K0.2', '--role', 'reviewer')
+        self.assertIn('evidence/K0.1.md (present)', result.stdout)
+        self.assertNotIn('private content', result.stdout)
+        self.assertEqual(self.cli('packet', 'K0.2', '--role', 'maintainer').returncode, 2)
+        self.assertFalse((self.root / '.evidence').exists())
+
+    def test_git_root_diagnostics(self):
+        self.env.update(LC_ALL='C', GIT_CEILING_DIRECTORIES=str(self.root.parent))
+        for args, expected in [(('packet', 'K0.1', '--role', 'reviewer'), 1),
+                               (('trial', 'K0.1', 'proof', '--', 'true'), 126)]:
+            with self.subTest(args=args):
+                result = self.cli(*args)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertIn('not a git repository', result.stderr)
+
+    def test_dispatch(self):
+        for action in ('metrics', 'verify'):
+            self.assertIn('unknown step', self.cli(action, 'K99').stderr)
+        self.assertIn('only for K0.1', self.cli('verify', 'K0.2').stderr)
+        (self.root / 'tools/verify_k01.py').write_text(
+            'def verify(root, lean, trial):\n'
+            '    print(root, lean, trial.__name__)\n'
+            '    return 5\n', encoding='utf-8')
+        for args, expected in [((), 'None'), (('--lean', 'my tool'), 'my tool')]:
+            result = self.cli('verify', 'K0.1', *args)
+            self.assertEqual(result.returncode, 5, result.stderr)
+            self.assertEqual(result.stdout.strip(), f'{self.root} {expected} trial')
 
     def test_shape(self):
         for bad, reason in (('| K0.1 | K0.1 |', 'unexpected step'),
@@ -123,6 +170,8 @@ raise SystemExit(7)
         run, = (self.root / '.evidence').iterdir()
         record = json.loads((run / 'trial.json').read_text(encoding='utf-8'))
         self.assertEqual(record['exit_code'], 7)
+        self.assertEqual((run / 'packet.md').read_text(encoding='utf-8'),
+                         self.cli('packet', 'K0.1').stdout)
         self.assertEqual(record['state'], 'finished')
         self.assertNotIn('build/ignored', record['inputs'])
         self.assertFalse(any(p.startswith('.git/') for p in record['inputs']))
@@ -132,6 +181,62 @@ raise SystemExit(7)
         self.assertEqual(record['log_sha256'], hashlib.sha256(log).hexdigest())
         self.assertEqual(self.cli('trial', 'K0.1', 'restore', '--', './dev', 'matrix').returncode, 0)
         self.assertEqual(len(list((self.root / '.evidence').iterdir())), 2)
+
+    def trial(self, kind, code, **options):
+        command = ['--', sys.executable, '-c', code]
+        with patch.dict(os.environ, self.env, clear=True), redirect_stdout(None), redirect_stderr(None):
+            return dev.trial(self.root, 'K0.1', kind, command, **options)
+
+    def test_input_validation_and_timeout_are_inconclusive(self):
+        self.init_git()
+
+        def reject(inputs):
+            self.assertIn('tools/dev.py', inputs)
+            raise ValueError('input changed')
+
+        for options, reason in [({'validate_inputs': reject}, 'input changed'),
+                                ({'timeout': 0.01}, 'timed out')]:
+            with self.subTest(reason=reason):
+                status, run = self.trial('mutation', 'import time; time.sleep(1)', **options)
+                self.assertEqual(status, 126)
+                record = json.loads((run / 'trial.json').read_text(encoding='utf-8'))
+                self.assertEqual(record['state'], 'harness_error')
+                self.assertIsNone(record['exit_code'])
+                self.assertIn(reason, record['error'])
+                self.assertEqual((run / 'output.log').exists(), 'timeout' in options)
+
+    def test_timeout_stops_child_writing_after_trial(self):
+        self.init_git()
+        marker = self.root / 'marker'
+        child = f"""import fcntl, time
+with open({str(marker)!r}, 'wb') as stream:
+    fcntl.flock(stream, fcntl.LOCK_EX)
+    print('child started', flush=True)
+    time.sleep(2)
+    stream.write(b'late')
+    print('late', flush=True)
+"""
+        parent = f"""import subprocess, sys
+subprocess.run([sys.executable, '-I', '-S', '-c', {child!r}], check=True)
+"""
+        status, run = self.trial('proof', parent, timeout=1)
+        self.assertEqual(status, 126)
+        record = json.loads((run / 'trial.json').read_text(encoding='utf-8'))
+        self.assertEqual(record['state'], 'harness_error')
+        self.assertIsNone(record['exit_code'])
+        self.assertIn('timed out', record['error'])
+        # A surviving child holds the lock through both late writes.
+        with marker.open('rb') as stream:
+            fcntl.flock(stream, fcntl.LOCK_SH)
+            self.assertEqual(stream.read(), b'')
+        self.assertEqual((run / 'output.log').read_bytes(), b'child started\n')
+
+    def test_explicit_environment(self):
+        self.init_git()
+        status, run = self.trial('proof', 'import os; print(os.environ["EXAMPLE"])',
+                                 env={'EXAMPLE': 'ok'})
+        self.assertEqual(status, 0)
+        self.assertEqual((run / 'output.log').read_bytes(), b'ok\n')
 
     def test_invalid_trial(self):
         self.init_git()
@@ -200,5 +305,8 @@ raise SystemExit(7)
 
 
 if __name__ == '__main__':
+    def load_tests(loader, tests, pattern):
+        return loader.discover(str(dev.ROOT / 'tools'), pattern='test_*.py')
+
     run = unittest.main(verbosity=2, exit=False).result
     sys.exit(0 if run.testsRun and run.wasSuccessful() and not run.skipped else 1)
