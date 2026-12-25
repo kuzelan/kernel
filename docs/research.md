@@ -1,12 +1,12 @@
-# From the existing research to this kernel
+# Research baseline and kernel requirements
 
 [Roadmap](../ROADMAP.md) · [Release checks](steps/07-m5.md)
 
-Use [Kuzelan research at 4ac445f](https://github.com/kuzelan/kuzelan/tree/4ac445f70e747cc7094cabd0e1f1c284334a181e) as the fixed comparison point. Review any later changes explicitly. The K numbers here are local planning IDs. Only the M numbers refer to research milestones.
+[Kuzelan research at 4ac445f](https://github.com/kuzelan/kuzelan/tree/4ac445f70e747cc7094cabd0e1f1c284334a181e) is the fixed comparison point. Review later changes explicitly. M numbers identify research milestones. K numbers identify steps in this kernel’s roadmap. The research supplies requirements and comparison cases. Each kernel claim needs its own evidence.
 
-## What remains useful
+## Requirements from the research
 
-| Research requirement | Carry forward | New evidence |
+| Research milestone | Retained requirements and controls | Evidence required from this kernel |
 | --- | --- | --- |
 | [M1 read](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/milestones/M1.md) | Total decision table, all stores, two-run result lemma, forbidden key 1 and swapped-row control | K6.1–K6.12 prove the new service path and target correspondence. K7.6 extends M1 to architectural observations with all ungranted cells free to vary |
 | [M2 experiment](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/milestones/M2.md) and [M2.7 verification](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/milestones/M2.7.md) | Pinned build, clear trust boundary, independent replay | K0 and K7 establish a fresh machine proof chain. No seL4 proof transfers |
@@ -14,11 +14,11 @@ Use [Kuzelan research at 4ac445f](https://github.com/kuzelan/kuzelan/tree/4ac445
 | [M4 comparison](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/milestones/M4.md) | Ordered A0, B0, A2 history, binding swap, duplicate, cancellation and stale-reply controls | K5 and K7 prove the local protocol. The single outstanding slot and fixed service order exclude some old relay histories. Prove exclusion and test illegal transitions. No VM or host relay is required |
 | [M5 shared kernel](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/milestones/M5.md) and [ordered plan](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/verification/M5-plan.md) | Five acceptance criteria, one core, separate clients and service, trusted caller binding, progress under load | K7.3–K7.9 as detailed below, with K7.1–K7.2 and K7.10–K7.11 required for every criterion |
 
-The research branch records provisional [ordinary reads](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/verification/M5.1.md) and [variant observations](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/verification/M5.2.md). The original [interface challenge](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/verification/M5.1-design.md) was refined after observing the delivered message. Keep the sender, kernel and service observations distinct here too.
+The pinned research revision records provisional [ordinary reads](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/verification/M5.1.md) and [variant observations](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/verification/M5.2.md). The original [interface challenge](https://github.com/kuzelan/kuzelan/blob/4ac445f70e747cc7094cabd0e1f1c284334a181e/docs/verification/M5.1-design.md) was refined after observing the delivered message. Record sender, kernel and service observations separately for this kernel.
 
-## Acceptance map
+## M5 acceptance requirements
 
-| Criterion | Kernel mechanism | Proof dependencies | Live result |
+| Criterion | Kernel mechanism | Proof dependencies | Required live result |
 | --- | --- | --- | --- |
 | M5.1 | Protected call and service-owned data | K5.2–K5.12, K6.1–K6.12, K7.3 | A0 → Value(11), B0 → Value(22), A2 → Missing, attributed to the right clients |
 | M5.2 | Transport rejection, bounded parser and trusted grant selection | K5.1, K5.4, K5.9, K6.2–K6.10, K7.4 | All expected denials and separate transport errors with enforcement point and cost |
@@ -51,9 +51,9 @@ Instantiate the grant-independent K1–K5 theorems using Structural, K6.8’s di
 
 When testing a forbidden graph that cannot be encoded in the production format, exercise the independent comparison with that graph and record the encoder refusal separately.
 
-The old seL4 variant stripped sender metadata on three authorised calls. They returned Value(11). This kernel proposes an explicit transfer rejection. The shared requirement is preservation of authority. The different raw outcome must be documented, and the three attempts cannot count toward the eleven denials.
+In the seL4 experiment, three authorised calls returned `Value(11)` after sender metadata was stripped. This kernel must reject transfer attempts explicitly. Both designs require preservation of authority. Document the different raw outcomes and count T1–T3 separately from the eleven denials.
 
-## Where the M1 assumptions go
+## M1 assumptions and kernel obligations
 
 | M1 context | Responsible component or remaining trust |
 | --- | --- |
@@ -64,4 +64,4 @@ The old seL4 variant stripped sender metadata on three authorised calls. They re
 | Host read code and compiler | K6 reproves target behaviour. K7 checks correspondence of actual loaded bytes under the named ISA and tool assumptions |
 | Single read observation | K6 proves the original result property. K3–K6 incrementally establish paired machine obligations. K7 composes them with timing and integrity arguments |
 
-Keep tool versions, reusable observer instructions, evidence gaps and the first unproved assumption with the handoff to future work. Exclude remote identity and production service deployment from this decision.
+Record tool versions, reusable observer instructions, gaps in the evidence and the first unproved assumption. Remote identity and production service deployment remain outside the scope of this comparison.

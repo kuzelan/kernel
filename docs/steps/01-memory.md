@@ -2,7 +2,9 @@
 
 [Roadmap](../../ROADMAP.md) · [Step rules](../proofs.md)
 
-**Exit** — For any admissible pair of domains, the exact PMP switch routine either establishes the target window or remains contained in M-mode. Every prefix is safe to interrupt under its declared entry conditions.
+**Exit criteria**
+
+Prove that for any admissible pair of domains, the linked PMP switch routine either installs the exact target window or remains contained in M-mode. Prove that every prefix is safe to interrupt under its declared entry conditions.
 
 Use only the relevant grant-independent [Structural premises](../contract.md#acceptance-and-existence). State the layout quantifier for each linked routine. Prove correspondence for every admitted placement, with no hidden constant base.
 

@@ -1,20 +1,26 @@
 # Kuzelan Kernel
 
-**Goal** — Run two mutually distrustful clients and a read service on one RV64 hart. Prove every supported deployment has a certified bootable image. Prove all accepted instances enforce the read policy, protect every ungranted cell and preserve peer progress under stated external machine assumptions.
+Kuzelan Kernel studies how to isolate two mutually distrustful clients that share a read service on one 64-bit RISC-V hardware thread (RV64 hart). The goal is to prove that neither client can learn the contents or presence of ungranted store cells through its architectural observations, or prevent its peer from making progress under the stated machine assumptions.
 
-**Status** The maintainer has accepted [K0.1](evidence/K0.1.md) for the finite U-mode memory model only. Processor enforcement remains open. There is no kernel, verified image or accepted M5 result yet. The first engineering decision is whether we can machine-check an actual linked RV64 call path, a denied access, a timer interrupt at each boundary and a whole class of loads with symbolic operands.
+The proposed kernel identifies the caller and reserves time for each client and the service. The service checks which cells the caller may read. The [kernel contract](docs/contract.md) defines what a client can observe, including registers, memory, faults and replies, and the machine assumptions needed to bound reply times.
 
-[Roadmap](ROADMAP.md) · [Kernel contract](docs/contract.md) · [How to close a step](docs/proofs.md) · [Research and M5 correspondence](docs/research.md)
+## What has been proved
 
-## Why a separate repository
+The maintainer has accepted [K0.1](evidence/K0.1.md) for a finite model of user-mode memory permissions. **There is no running kernel, verified image or accepted M5 result yet.**
 
-This is a new implementation with its own trusted code, tooling, build history and release criteria. The [pinned research record](docs/research.md) supplies the questions, exact read behaviour and examples that could disprove our claims. Its seL4 patches, generated images, acceptance labels and proof results stay in their original history. There is no checkout dependency between the projects.
+In the model, client A may write its own data. If A tries to read B’s private data, the permission check returns `false`. The [Lean proof](proof/k01/Authority.lean) covers all 90 combinations of three roles, three operations and ten objects. The theorem `authority_exact` shows that the decision function allows exactly the 14 permissions in a separately written list.
 
-Keep the kernel, its executable specification, proofs, image builder, target service and replay scripts together here so a change to a machine instruction can be reviewed with the affected proof. Keep raw runs under `.evidence/` and version the instructions, expected results and small review records. Record provenance and check licensing before bringing in any source.
+One [negative control](evidence/K0.1.md#fixed-counterexamples) gave A permission to read B’s data while keeping the list fixed. Lean rejected the theorem for that precise mismatch. The proof concerns named objects. It leaves physical addresses, processor enforcement, calls, confidentiality and progress open.
 
-## How to work
+## Where to start
 
-Read the [shared instructions](AGENTS.md), [AI development principles](docs/ai-development.md) and [harness guide](docs/harness.md). From the repository root, use a POSIX shell, Git and Python 3.10 or later.
+* The [roadmap](ROADMAP.md) traces the work from the first linked instructions to M5, the shared-kernel acceptance criteria. The next open step, [K0.2](docs/steps/00-foundation.md), is to define the machine profile and entry conditions for the first target, QEMU.
+* The [research comparison](docs/research.md) explains where the read policy and M5 tests come from. This implementation has its own proof and release history. It inherits no seL4 results and needs no separate research checkout.
+* The [K0.1 reproduction instructions](evidence/K0.1.md#reproduction) identify the pinned Lean toolchain and the commands for checking the proof, changing individual permissions and replaying the original.
+
+## Inspect the roadmap locally
+
+Run these commands from the repository root with a POSIX shell, Git and Python 3.10 or later.
 
 ```sh
 ./dev check
@@ -22,10 +28,10 @@ Read the [shared instructions](AGENTS.md), [AI development principles](docs/ai-d
 ./dev matrix
 ```
 
-The harness checks the roadmap and records local trials. It has no kernel proof adapter or automatic acceptance authority.
+`check` validates the roadmap structure and runs the harness tests. `packet` prints a step’s requirements, prerequisites and control. `matrix` lists the declared dependencies of each M5 criterion and the final release. None of these commands checks a Lean proof or approves a result.
 
-1. Pick the first open row whose prerequisites have passed. Write down the property and a case that would break it.
-2. Change the smallest piece of behaviour. Prove its contract, run the witness and the altered case, restore it and replay affected proofs.
-3. Record the exact proof boundary, assumptions and remaining work. Advance only on the evidence specified in the [proof process](docs/proofs.md).
+## Contributing
 
-The first execution target is QEMU. Physical CVA6 qualification and custom instructions have separate exit criteria [after the baseline](ROADMAP.md#after-the-baseline). This plan makes no performance or silicon claims.
+Keep the implementation, executable specification, proofs, image builder, service and replay scripts together so reviewers can trace changes from instructions to proofs. Version the reproduction instructions, expected results and review records. Keep raw logs private under `.evidence/`. Record provenance and check licensing before importing source code.
+
+See the [project instructions](AGENTS.md), [development harness](docs/harness.md), [proof and review rules](docs/proofs.md) and [AI development principles](docs/ai-development.md).
