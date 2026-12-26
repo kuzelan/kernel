@@ -175,11 +175,13 @@ def compare(root, steps, args):
     print(f'./dev impact {args.step} lists {len(affected(steps, args.step))} rows including this step.')
     if changes:
         print(*changes, sep='\n')
-    if not changes:
-        print('Unchanged trial inputs. Review toolchain, environment and reproduction evidence.')
-    elif reporting:
-        print('Possible reporting-only change. Run ./dev check and review the full diff and '
-              'reproduction evidence. Replay if in doubt.')
+    if reporting:
+        print('Possible reporting-only change.' if changes else 'Unchanged trial inputs.')
+        print('Review the full diff, both input digests, toolchain, environment and prior independent reproduction. '
+              'Replay affected results if in doubt.')
     else:
-        print('Replay required. Recheck affected results and review the full diff.')
+        print('Replay required. Review the full diff and recheck affected results during development. '
+              'The independent reviewer runs the full check once on the frozen candidate.')
+    print('The maintainer reviews the evidence and runs the checks manually before PR merge. '
+          'Count a full check included in a verifier once per person.')
     print('Inventory comparison only. Check exclusions and semantics independently. No acceptance or reuse.')

@@ -44,6 +44,54 @@ class Harness(unittest.TestCase):
         self.assertIn(old, self.base)
         self.first.write_text(self.base.replace(old, new, 1), encoding='utf-8')
 
+    def test_check_selection(self):
+        tools = self.root / 'tools'
+        # A mistaken launch of the discovery driver must fail without recursion.
+        passing = """import unittest
+if __name__ == '__main__':
+    raise SystemExit('unexpected discovery')
+class Example(unittest.TestCase):
+    def test_selected(self):
+        pass
+"""
+        for name in ('test_dev', 'test_second'):
+            (tools / f'{name}.py').write_text(passing, encoding='utf-8')
+        (tools / 'test_excluded.py').write_text(
+            "from pathlib import Path\nPath('imported').touch()\nraise AssertionError", encoding='utf-8')
+        result = self.cli('check', '--structure')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('roadmap rows', result.stdout)
+        self.change('| K0.2 | K0.1 |', '| K0.2 | K0.2 |')
+        result = self.cli('check', '--structure')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('cycle at K0.2', result.stderr)
+        result = self.cli('check', '--only', 'test_dev', 'test_second')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Ran 2 tests', result.stderr)
+        self.assertFalse((self.root / 'imported').exists())
+
+        for source, reason in [('', 'no tests in test_second'),
+                               ("raise ImportError('broken module')", 'broken module'),
+                               ('raise SystemExit(0)', 'exited during loading'),
+                               (passing.replace('pass', 'self.skipTest("skipped")'), 'skipped'),
+                               (passing.replace('pass', 'self.fail("failed")'), 'failed')]:
+            with self.subTest(reason=reason):
+                (tools / 'test_second.py').write_text(source, encoding='utf-8')
+                result = self.cli('check', '--only', 'test_dev', 'test_second')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(reason, result.stderr)
+
+    def test_invalid_check_selection(self):
+        (self.root / 'tools/test_dev.py').write_text(
+            "from pathlib import Path\nPath('imported').touch()", encoding='utf-8')
+        for names in [(), ('',), ('test_unknown',), ('dev',), ('tools/test_dev',),
+                      ('test_dev.py',), ('test_dev', 'test_dev'), ('test_dev', 'test_unknown'),
+                      ('test_dev', '--only', 'test_dev'), ('test_dev', '--structure')]:
+            with self.subTest(names=names):
+                result = self.cli('check', '--only', *names)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((self.root / 'imported').exists())
+
     def test_packet_and_impact(self):
         steps = dev.plan(self.root)
         self.assertIn(steps['K0.1'].control, dev.packet(steps, 'K0.1'))
@@ -54,9 +102,24 @@ class Harness(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn('unknown step K99', result.stderr)
 
+    def check_packet_workflow(self, output):
+        text = ' '.join(output.split())
+        for rule in ('historical acceptance or a reviewed PR merged by the maintainer',
+                     'Keep gaps open and dependent experiments provisional',
+                     'only affected checks',
+                     'reviewer runs `./dev check` once on frozen inputs',
+                     'exact claim proposed for acceptance, if any, from open or provisional work',
+                     'exact commands and expected results',
+                     'maintainer runs the checks manually before merging',
+                     "maintainer's merge of the reviewed PR approves only the evidenced scope",
+                     'No separate sign-off, status edit or extra run for merge or release'):
+            self.assertEqual(text.count(rule), 1, rule)
+        self.assertNotIn('requesting acceptance', text)
+
     def test_role_packets(self):
         self.init_git()
         plain = self.cli('packet', 'K0.2').stdout
+        self.check_packet_workflow(plain)
         for role, action in [('spec-reviewer', 'Derive an independent oracle'),
                              ('implementer', 'Freeze the requirement'),
                              ('reviewer', 'Review the full diff, untracked files')]:
@@ -64,9 +127,13 @@ class Harness(unittest.TestCase):
                 result = self.cli('packet', 'K0.2', '--role', role)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertTrue(result.stdout.endswith(plain))
-                for text in (action, str(self.root), 'unborn` (dirty)', 'applicability',
+                for text in (action, str(self.root), 'unborn` (dirty)', 'evidence applies',
                              'evidence/K0.1.md (missing)', 'grants no permissions'):
                     self.assertIn(text, result.stdout)
+                brief = self.cli('packet', 'K0.2', '--role', role, '--brief')
+                self.assertEqual(brief.returncode, 0, brief.stderr)
+                for output in (result.stdout, brief.stdout):
+                    self.check_packet_workflow(output)
         (self.root / 'evidence').mkdir()
         (self.root / 'evidence/K0.1.md').write_text('private content', encoding='utf-8')
         result = self.cli('packet', 'K0.2', '--role', 'reviewer')

@@ -21,7 +21,7 @@ class Handoff(unittest.TestCase):
     init_git = test_dev.Harness.init_git
     cli = test_dev.Harness.cli
 
-    def baseline(self):
+    def baseline(self, step='K0.3'):
         self.init_git()
         (self.root / 'README.md').write_bytes(b'before')
         (self.root / 'docs/harness.md').write_bytes(b'before')
@@ -29,20 +29,29 @@ class Handoff(unittest.TestCase):
         (self.root / 'evidence/K0.1.md').write_bytes(b'pinned')
         fixed = (dev.ROOT / 'evidence/K0.3.md').read_bytes().splitlines(keepends=True)[:66]
         (self.root / 'evidence/K0.3.md').write_bytes(b''.join(fixed) + b'## Maintainer decision\nprior\n')
-        result = self.cli('trial', 'K0.3', 'mutation', '--', sys.executable, '-c', 'raise SystemExit(1)')
+        (self.root / 'evidence/K0.6.md').write_bytes(b'# K0.6\n\nFrozen requirement\n')
+        result = self.cli('trial', step, 'mutation', '--', sys.executable, '-c', 'raise SystemExit(1)')
         self.assertEqual(result.returncode, 1, result.stderr)
         self.path, = (self.root / '.evidence').glob('*/trial.json')
         self.raw = self.path.read_bytes()
         self.data = json.loads(self.raw)
         self.identity = sha(json.dumps(self.data['inputs'], sort_keys=True).encode())
 
-    def comparison(self, expected, *, path=None, step='K0.3', digest=None, code=0):
+    def comparison(self, expected, *, path=None, step=None, digest=None, code=0):
         path = path or self.path
+        step = step or self.data['step']
         result = self.cli('compare', step, str(path), '--sha256', digest or sha(path.read_bytes()))
         self.assertEqual(result.returncode, code, result.stderr)
         self.assertIn(expected, result.stderr if code else result.stdout)
         if code:
             self.assertEqual(result.stdout, '')
+        else:
+            self.assertIn('manually before PR merge', result.stdout)
+            self.assertIn('No acceptance or reuse', result.stdout)
+        if expected in ('Possible reporting-only', 'Unchanged trial inputs'):
+            for text in ('full diff', 'both input digests', 'prior independent reproduction'):
+                self.assertIn(text, result.stdout)
+            self.assertNotIn('./dev check', result.stdout)
         return result.stdout
 
     def test_brief_matches_trial_and_leaves_packet_unchanged(self):
@@ -74,12 +83,12 @@ class Handoff(unittest.TestCase):
         self.baseline()
         readme = self.root / 'README.md'
         readme.write_bytes(b'update')
-        self.assertIn('./dev check', self.comparison('Possible reporting-only'))
+        self.comparison('Possible reporting-only')
         readme.write_bytes(b'before')
         record = self.root / 'evidence/K0.3.md'
         original = record.read_bytes()
         record.write_bytes(original + b'report\n')
-        self.assertIn('./dev check', self.comparison('Possible reporting-only'))
+        self.comparison('Possible reporting-only')
         for change in (original.replace(b'Limits', b'Changed', 1), original.replace(b'prior', b'edit'),
                        original + b'## New requirements\n'):
             record.write_bytes(change)
@@ -87,6 +96,30 @@ class Handoff(unittest.TestCase):
         record.write_bytes(original)
         readme.chmod((readme.stat().st_mode & 0o777) ^ 0o100)
         self.assertIn('mode ', self.comparison('Replay required'))
+
+    def test_k03_requires_frozen_requirement_even_if_prior_bytes_match(self):
+        self.baseline()
+        record = self.root / 'evidence/K0.3.md'
+        lines = record.read_bytes().splitlines(keepends=True)
+        lines[4] = b'Changed frozen line\n'
+        prior = b''.join(lines)
+        self.data['inputs']['evidence/K0.3.md'][0] = sha(prior)
+        self.path.write_text(json.dumps(self.data))
+        record.write_bytes(prior + b'Recorded scope.\n')
+        self.comparison('Replay required')
+
+    def test_new_decisions_and_roadmap_status_require_replay(self):
+        self.baseline('K0.6')
+        for name, addition in (
+            ('evidence/K0.6.md', b'\n## Maintainer decision\nRecorded scope.\n'),
+            ('ROADMAP.md', b'\nThe maintainer accepted [K0.6](evidence/K0.6.md#maintainer-decision).\n'),
+        ):
+            with self.subTest(name=name):
+                path = self.root / name
+                original = path.read_bytes()
+                path.write_bytes(original + addition)
+                self.assertIn('affected', self.comparison('Replay required'))
+            path.write_bytes(original)
 
     def test_harness_instructions_require_replay(self):
         self.baseline()

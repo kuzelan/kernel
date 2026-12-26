@@ -22,7 +22,7 @@ A machine routine can be proved under an explicit entry predicate before its cal
 * K0.11 owns the shared predicate interfaces. K1–K5 use the applicable grant-independent structural assumptions. Separate production, grant diagnostics and FaultFixture certificates. Fix final costs and footprints at K6.9. K6.10 confirms agreement with the exact bytes and repeats both fault tests.
 * Keep the mathematical supported family independent of the generator. Prove existence of certified implementations for the entire family and correctness for every accepted instance. Verify client byte placement separately from proving confinement for arbitrary client instructions.
 * Separate the [external premises](contract.md#progress-assumptions-and-guarantees) from derived software costs. Record uniform constants and a joint model witness. Check both budget validators at the final costs. Trace every possible internal halt, quarantine or wait to a proof of exclusion or bounded completion. A software failure under those premises fails progress. Attribute late measurements to the observed cause or mark them unresolved. Rejection on an unsupported platform requires explicit minimum entry conditions.
-* Keep production, paired, grant diagnostic, service-fault and rejected cases in different evidence records as described in [K7](steps/07-m5.md#evidence-by-instance). Link each result to its exact inputs. The roadmap graph is the planning inventory. Compare it with the prover’s dependency report and check the full transitive set.
+* Keep production, paired, grant diagnostic, service-fault and rejected cases in different evidence records as described in [K7](steps/07-m5.md#evidence-by-instance). Link each result to its exact inputs. The roadmap graph is the planning inventory. Check the full transitive set against the prover’s dependency report. During development replay only the affected results.
 
 ## Proposed machine proof route
 
@@ -64,7 +64,9 @@ Create one record per step at `evidence/<ID>.md` when work begins. Keep large tr
 | Trust | Tool and model pins, complete axiom report, trusted device and boot assumptions, changes since previous record |
 | Replay | Commands, inputs, checker output, expected witness, duration, resources and fresh run information |
 | Control | One change, expected failure, actual failing condition, evidence that it ran, restored result |
-| Decision | Open, provisional, accepted or superseded, independent review reference and unresolved issues |
+| Scope at freeze | Exact claim proposed for acceptance, if any, and all open issues, provisional results and exclusions |
+
+Include independent review references in the [handoff](harness.md#coordinator-workflow). Keep these and any manual results outside the frozen record. After running the checks manually, the maintainer approves the supported scope by merging the reviewed PR. For dependencies check that merge and its evidence or an applicable historical acceptance record. Open or provisional claims remain unresolved.
 
 A changed contract, profile, layout, toolchain, proof assumption or binary invalidates the corresponding record and dependent uses until replayed or covered by a checked transport theorem. Preserve the historical record. Separate quick local checks from a clean, pinned replay. Require both before release.
 
