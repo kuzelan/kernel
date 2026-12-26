@@ -1,6 +1,7 @@
 """Exercise the K0.3 verifier. Optionally audit five saved trial directories."""
 
 import argparse
+from contextlib import nullcontext
 import copy
 import json
 import os
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 V = runpy.run_path(str(Path(__file__).with_name("k03_verify.py")))
 SAVED = None
@@ -53,6 +55,131 @@ class SupervisionTests(unittest.TestCase):
         for diagnostic in ['Unable to unify "6" with "42".', 'syntax error\nUnable to unify "42" with "5".']:
             with self.subTest(diagnostic=diagnostic), self.assertRaisesRegex(ValueError, "wrong rejection"):
                 V["observations"]({"Step": prefix + diagnostic}, bytes.fromhex("1303a002"), True, [])
+
+
+class ReplayTests(unittest.TestCase):
+    def test_main_summary_files(self):
+        combined = ["proof", "mutation", "restore"]
+        mapping = dict(witness="proof", proof="proof", mutation="mutation", restore="restore", replay="restore")
+        completed = dict(base="fixture", inputs={}, candidate_sha256="candidate", frozen_requirement_sha256="frozen",
+                         cache="cache", trials={}, checks={}, storage_roots=[], change_through_restore_seconds=1)
+        for three in (False, True):
+            for outcome in ("matched", "early", "partial"):
+                with self.subTest(three=three, outcome=outcome), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory).resolve()
+                    expected = dict(schema="k03-verification-v2" if three else "k03-verification-v1")
+                    if three:
+                        expected.update(plan="three-build", trial_kinds=combined, obligations=mapping)
+                    progress = {}
+                    if outcome == "matched":
+                        progress = completed
+                        expected["status"] = "matched"
+                    else:
+                        expected.update(status="failed", error="ValueError: fixture failure")
+                        if outcome == "partial":
+                            progress = dict(trials={}, checks={"pins": {"exit_code": 0}},
+                                            current={"kind": "proof" if three else "witness", "wrapper_status": 1})
+                    expected.update(progress)
+
+                    def fixture_verify(cache, extra, archive, summary, trial_plan):
+                        summary.update(progress)
+                        if outcome != "matched":
+                            raise ValueError("fixture failure")
+
+                    main = V["main"]
+                    argv = ["k03_verify.py", str(root)] + (["--three-build"] if three else [])
+                    git = mock.Mock()
+                    git.run.return_value.returncode = 0
+                    git.check_output.return_value = b""
+                    environment = dict(__file__=str(root / "tools/k03_verify.py"), verify=fixture_verify,
+                                       subprocess=git)
+                    failure = self.assertRaisesRegex(ValueError, "fixture failure") if outcome != "matched" else nullcontext()
+                    with (mock.patch.dict(main.__globals__, environment), mock.patch.object(Path, "cwd", return_value=root),
+                          mock.patch.object(sys, "argv", argv), mock.patch.object(sys, "platform", "darwin"),
+                          mock.patch("os.umask"), mock.patch("signal.signal"), mock.patch("builtins.print"), failure):
+                        main()
+                    report, = (root / ".evidence").glob("verify-k03-*/summary.json")
+                    self.assertEqual(json.loads(report.read_bytes()), expected)
+
+    def test_plans(self):
+        full = ("witness", "proof", "mutation", "restore", "replay")
+        combined = ("proof", "mutation", "restore")
+        for short, kinds in [(False, full), (True, combined)]:
+            summary = V["plan"](short)
+            self.assertEqual(summary["trial_kinds"], kinds)
+            self.assertEqual(summary["schema"], "k03-verification-v2" if short else "k03-verification-v1")
+            expected = dict(zip(full, ("proof", "proof", "mutation", "restore", "restore") if short else full))
+            self.assertEqual(summary["obligations"], expected)
+            for kind in kinds:
+                flags = ["--mutate"] if kind == "mutation" else []
+                if kind in combined:
+                    flags.append("--universal")
+                argv = V["command"](kind, "cache")
+                self.assertEqual(argv[3], kind)
+                self.assertEqual(argv[argv.index("cache") + 1:], flags)
+
+    def test_stage_inventory(self):
+        def stage(name):
+            return f"cwd=. fixture\n{name} exit=0 seconds=1 log_bytes=0 sha256={V['sha'](b'')}\n".encode()
+        direct = b"".join(stage(n) for n in V["STAGES"])
+        proof = direct + stage("externs") + stage("Universal")
+        V["unpack_stages"](direct, "witness")
+        V["unpack_stages"](proof, "proof")
+        with self.assertRaisesRegex(ValueError, "output length crosses command boundary"):
+            V["unpack_stages"](b"cwd=. extra\n" + proof, "proof")
+        for damaged in (direct, proof[:-12], proof + stage("extra"), proof + b"cwd=. unfinished\n",
+                        proof.replace(stage("Replay"), b""), proof.replace(stage("Step"), stage("Step") * 2)):
+            with self.subTest(tail=damaged[-60:]), self.assertRaises(ValueError):
+                V["unpack_stages"](damaged, "proof")
+
+    def test_wrong_marker_before_rejection(self):
+        values = ("Some (false, 5, 42, 2147483652, 0)",) * 2 + ("Some (4, 2147483648, 44040979, 4)",)
+        display = "".join(f"     = {v}\n     : option X\n" for v in values)
+        for module, line in [("Step", 686), ("Universal", 122536)]:
+            guard = "guarded_exact_sites\n  : P\n" if module == "Universal" else ""
+            context = "\nIn environment\nX : Prop\n" if module == "Universal" else " "
+            report = (display + guard + V["MARK"] + f'\nFile "./{module}.v", line {line}, characters 4-15:\n'
+                      + 'Error:' + context + 'Unable to unify "42" with "5".\n')
+            word = bytes.fromhex("1303a002")
+            V["observations"]({module: report}, word, True, [])
+            with self.subTest(module=module), self.assertRaisesRegex(ValueError, "fixed x5 marker"):
+                V["observations"]({module: report.replace("x5 result", "x6 result")}, word, True, [])
+            trigger = f"     = {values[-1]}\n     : option X\n"
+            late = report.replace(trigger, f"expected {values[-1]}\n") + trigger
+            with self.subTest(module=module), self.assertRaisesRegex(ValueError, "trigger after marker"):
+                V["observations"]({module: late}, word, True, [])
+
+    def test_three_build_comparisons(self):
+        clean = {"first.o": bytes(64) + b"\x93\x02", "first.elf": bytes(4096) + b"\x93\x02"}
+        changed = {name: data[:-2] + b"\x13\x03" for name, data in clean.items()}
+        sources = {f"build/k03/{name}.v": "source" for name in ("Step", "Lifted", "Guard", "Replay")}
+        proof = dict(workdir="a", artifacts={**sources, "build/universal/Universal.vo": "object"},
+                     stages=[dict(name=n, sha256=n) for n in ("link", "Replay", "Step", "Universal")])
+        mutation = dict(workdir="b", artifacts=sources)
+        restore = copy.deepcopy(proof)
+        restore["workdir"] = "c"
+        restore["stages"][0]["sha256"] = "new link time"
+        compare = V["compare_trial"]
+        compare("proof", proof, clean, {}, {})
+        compare("mutation", mutation, changed, {"proof": proof}, clean)
+        trials = {"proof": proof, "mutation": mutation}
+        compare("restore", restore, clean, trials, clean)
+        with self.assertRaisesRegex(ValueError, "outside rd"):
+            compare("mutation", mutation, {**changed, "first.o": b"X" + changed["first.o"][1:]},
+                    {"proof": proof}, clean)
+        with self.assertRaisesRegex(ValueError, "changed proof"):
+            compare("mutation", dict(mutation, artifacts={**sources, "build/k03/Step.v": "other"}),
+                    changed, {"proof": proof}, clean)
+        with self.assertRaisesRegex(ValueError, "reused disposable"):
+            compare("restore", dict(restore, workdir="b"), clean, trials, clean)
+        with self.assertRaisesRegex(ValueError, "artifact mismatch"):
+            compare("restore", dict(restore, artifacts={**sources, "build/universal/Universal.vo": "drift"}),
+                    clean, trials, clean)
+        for index in (1, 2, 3):
+            damaged = copy.deepcopy(restore)
+            damaged["stages"][index]["sha256"] = "drift"
+            with self.subTest(index=index), self.assertRaisesRegex(ValueError, "transcript mismatch"):
+                compare("restore", damaged, clean, trials, clean)
 
 
 class ProcessFixture(unittest.TestCase):
@@ -151,7 +278,7 @@ class SavedTrialTests(unittest.TestCase):
 
 
 def load_tests(loader, tests, pattern):
-    suites = [loader.loadTestsFromTestCase(SupervisionTests)]
+    suites = [loader.loadTestsFromTestCase(SupervisionTests), loader.loadTestsFromTestCase(ReplayTests)]
     if SAVED:
         suites.append(loader.loadTestsFromTestCase(SavedTrialTests))
     if EXERCISE_SUPERVISION:
