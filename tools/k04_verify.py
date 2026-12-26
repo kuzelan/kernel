@@ -20,6 +20,11 @@ from dev import ROOT, digest, packet, plan, require, run_command, snapshot
 from dev_handoff import candidate, regular, trial_result, unique_object
 
 KINDS = ("witness", "proof", "mutation", "restore", "replay")
+PREAMBLE = (
+    b"**Accepted by the maintainer on 26 December 2026** for host-side extraction under load profile v1. "
+    b"See the [maintainer decision](#maintainer-decision).\n\n"
+    b"**Historical specification.** The opening status below predates implementation.\n\n"
+)
 FROZEN = "23abcd1cbdcd7339bc01518e6d01c35d6ecfbefaad6a3fb55627b7599ecdb4e7"
 PINS = {
     "tools/k04.py": "1944261b146c292a42603247ea6dd6cb280c9924c60be23be7992abab4fe3560",
@@ -49,6 +54,12 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def check_requirement(record):
+    require(record.startswith(PREAMBLE), "changed K0.4 preamble")
+    start = len(PREAMBLE)
+    require(sha(record[start:start+8984]) == FROZEN, "changed requirement")
+
+
 def preflight(lean, zig):
     require(Path.cwd() == ROOT, "run from checkout root")
     require((platform.system(), platform.machine(), sys.version_info[:3]) ==
@@ -65,7 +76,7 @@ def preflight(lean, zig):
         require(inputs[name][0] == pin, f"source changed: {name}")
     require({"tools/k04_verify.py", "tools/test_k04_verify.py", "proof/k04/multi.ld",
              "proof/k04/multi.s", "evidence/K0.4.md"} <= inputs.keys(), "incomplete K0.4 inputs")
-    require(sha(Path("evidence/K0.4.md").read_bytes()[:8984]) == FROZEN, "changed requirement")
+    check_requirement(Path("evidence/K0.4.md").read_bytes())
     evidence = ROOT / ".evidence"
     require(not evidence.is_symlink() and not subprocess.call(["git", "check-ignore", "-q", ".evidence/"])
             and not subprocess.check_output(["git", "ls-files", "--", ".evidence"]), "unsafe evidence path")
@@ -393,7 +404,7 @@ def main():
         path = archive / "summary.json"
         path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
         print(f"{path} SHA-256 {digest(path)}")
-    print("Five K0.4 trials and seven CLI cases matched. Maintainer decision remains open.")
+    print("Five K0.4 trials and seven CLI cases matched. See evidence/K0.4.md for the maintainer decision.")
 
 
 if __name__ == "__main__":

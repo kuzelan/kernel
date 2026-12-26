@@ -11,6 +11,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import k04_verify as verify
 
 
+class Requirement(unittest.TestCase):
+    def test_current_record(self):
+        verify.check_requirement((verify.ROOT / "evidence/K0.4.md").read_bytes())
+
+    def test_changed_or_missing_preamble(self):
+        record = (verify.ROOT / "evidence/K0.4.md").read_bytes()
+        for data in (b"!" + record[1:], record[len(verify.PREAMBLE):]):
+            with self.assertRaisesRegex(ValueError, "changed K0.4 preamble"):
+                verify.check_requirement(data)
+
+    def test_changed_or_shifted_requirement(self):
+        record = (verify.ROOT / "evidence/K0.4.md").read_bytes()
+        start = len(verify.PREAMBLE)
+        for data in (record[:start] + b"!" + record[start:], record[:start] + record[start+1:],
+                     record[:start+8983] + b"!" + record[start+8984:]):
+            with self.assertRaisesRegex(ValueError, "changed requirement"):
+                verify.check_requirement(data)
+
+
 class Records(unittest.TestCase):
     def test_finished_record(self):
         with tempfile.TemporaryDirectory() as tmp:
