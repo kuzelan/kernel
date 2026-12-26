@@ -1,8 +1,8 @@
 # Working on Kuzelan Kernel
 
-Read [AI development principles](docs/ai-development.md), [proof rules](docs/proofs.md), [contract](docs/contract.md) and the relevant [roadmap](ROADMAP.md) row before changing behaviour. Use the [development harness](docs/harness.md). For documentation or harness work, run `./dev check` and explicitly state which claims remain untested.
+Read [AI development principles](docs/ai-development.md), [proof rules](docs/proofs.md), [contract](docs/contract.md) and the relevant [roadmap](ROADMAP.md) row before changing behaviour. Use the [coordinator workflow](docs/harness.md#coordinator-workflow) for planning, delegation, validation and handoff. For documentation or harness work, run `./dev check` and explicitly state which claims remain untested.
 
-1. Choose one reviewable change. Use `./dev packet K0.1` with the actual ID. Read the listed dependencies and their evidence. A dependency without an accepted, applicable record is open. Independent experiments may proceed if labelled provisional.
+1. Choose one reviewable change. Start with `./dev packet K0.1 --role implementer --brief` using the actual ID and role. Read the listed dependencies and their evidence. A dependency without an accepted, applicable record is open. Independent experiments may proceed if labelled provisional.
 2. Write the claim, its scope, a witness and a counterexample before the implementation. Have an independent reader challenge the claim. Keep specification, policy, expected observations and negative controls fixed during implementation. Surface a wrong requirement as a separate design change.
 3. Prove as you implement. Run the witness, a deliberate semantic change in a disposable copy and a clean replay. Run `./dev impact ID` and recheck affected results. A harness check, example or AI review cannot certify a theorem.
 4. Inspect untracked files as well as the diff. Give an independent reviewer the original requirement, exact candidate, controls and reproduction steps. Record unresolved concerns and proof limits. Preserve failures and leave unsupported claims open.

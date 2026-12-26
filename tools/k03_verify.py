@@ -1,4 +1,4 @@
-"""Replay and audit the five K0.3 trials on the pinned Darwin host."""
+"""Replay and audit K0.3 on the pinned Darwin host."""
 
 import argparse
 import base64
@@ -16,6 +16,7 @@ import time
 import zlib
 
 KINDS = ("witness", "proof", "mutation", "restore", "replay")
+THREE_BUILD = ("proof", "mutation", "restore")
 STAGES = "link Config Linked Effects Start Witness callbacks coverage Lifted Replay Step".split()
 EXPORTS = "try_step maximal_step exact_sites guarded_exact_sites first_instruction_exact".split()
 LIFTED = ("wX wX_bits tick_pc update_mip mem_read_priv_meta mem_read execute_ITYPE execute "
@@ -53,9 +54,20 @@ def manifest():
     return result
 
 
+def plan(three_build):
+    kinds = THREE_BUILD if three_build else KINDS
+    obligations = {kind: kind for kind in KINDS}
+    if three_build:
+        # The direct stages precede Universal in both fresh clean runs.
+        obligations.update(witness="proof", replay="restore")
+    return dict(schema="k03-verification-v2" if three_build else "k03-verification-v1",
+                status="incomplete", plan="three-build" if three_build else "five-build",
+                trial_kinds=kinds, obligations=obligations)
+
+
 def command(kind, cache):
     flags = ["--mutate"] if kind == "mutation" else []
-    if kind in ("proof", "mutation", "restore"):
+    if kind in THREE_BUILD:
         flags.append("--universal")
     return ["./dev", "trial", "K0.3", kind, "--", "/usr/bin/time", "-l",
             "python3", "-I", "-B", "tools/k03.py", str(cache), *flags]
@@ -69,24 +81,30 @@ def single(pattern, text):
 
 def unpack_stages(log, kind):
     outputs, stages = {}, []
-    expected = STAGES + (["externs", "Universal"] if kind in ("proof", "mutation", "restore") else [])
-    pattern = rb"^(\w+) exit=(-?\d+) seconds=([\d.]+) log_bytes=(\d+) sha256=([a-f0-9]{64})$"
+    expected = STAGES + (["externs", "Universal"] if kind in THREE_BUILD else [])
+    pattern = rb"(\w+) exit=(-?\d+) seconds=([\d.]+) log_bytes=(\d+) sha256=([a-f0-9]{64})"
     end = 0
-    for match in re.finditer(pattern, log, re.M):
+    for row in re.finditer(rb"^\w+ exit=.*$", log, re.M):
+        match = re.fullmatch(pattern, row[0])
+        require(match, f"{kind}: incomplete stage record")
         name = match[1].decode()
         code, length = int(match[2]), int(match[4])
-        start = match.start() - length
-        require(start >= end and log[end:start].splitlines()[-1].startswith(b"cwd="),
+        start = row.start() - length
+        boundary = log[end:start].splitlines()
+        require(start >= end and boundary and boundary[-1].startswith(b"cwd=")
+                and not any(line.startswith(b"cwd=") for line in boundary[:-1]),
                 f"{kind}/{name}: output length crosses command boundary")
-        data = log[start:match.start()]
-        require(name not in outputs and sha(data) == match[5].decode(), f"{kind}/{name}: stage digest")
+        data = log[start:row.start()]
+        digest = sha(data)
+        require(name not in outputs and digest == match[5].decode(), f"{kind}/{name}: stage digest")
         require(code == int(kind == "mutation" and name in ("Step", "Universal")), f"{kind}/{name}: status {code}")
         outputs[name] = data.decode()
-        command_line = log[end:start].splitlines()[-1].decode()
+        command_line = boundary[-1].decode()
         stages.append(dict(name=name, command_line=command_line, exit_code=code, seconds=float(match[3]),
-                           size=length, sha256=sha(data)))
-        end = match.end()
+                           size=length, sha256=digest))
+        end = row.end()
     require(list(outputs) == expected, f"{kind}: stage order {list(outputs)}")
+    require(not re.search(rb"^cwd=", log[end:], re.M), f"{kind}: unfinished stage")
     return outputs, stages
 
 
@@ -186,13 +204,15 @@ def observations(raw, word, mutant, externals):
         if module not in raw:
             continue
         report = raw[module]
-        require(re.findall(r"^     = (.+)\n     : ", report, re.M) == predictions, module + ": witness/trigger")
-        before = report.split(MARK)[0]
-        require(predictions[-1] in before, module + ": trigger after marker")
+        evaluations = list(re.finditer(r"^     = (.+)\n     : ", report, re.M))
+        require([m[1] for m in evaluations] == predictions, module + ": witness/trigger")
+        before, marker, after = report.partition(MARK)
+        require(evaluations[-1].end() <= len(before), module + ": trigger after marker")
         if module != "Step":
             single(r"^guarded_exact_sites[ \t]*\n[ \t]+:", before)
         if module != "Replay":
-            require(report.count(MARK) == 1, module + ": fixed x5 marker")
+            require(marker and MARK not in after and before.endswith("\n") and after.startswith("\n"),
+                    module + ": fixed x5 marker")
             if mutant:
                 line = 686 if module == "Step" else 122536
                 prefix = rf'{MARK}\nFile "(?:\./)?{module}\.v", line {line}, characters 4-15:\nError:'
@@ -232,7 +252,8 @@ def audit(run, kind, cache, inputs, packet, status, externals):
     require(r["argv"] == command(kind, cache)[5:] and r["inputs"] == inputs, "command or candidate mismatch")
     require(sha((run / "packet.md").read_bytes()) == packet, "trial packet")
     log = (run / "output.log").read_bytes()
-    require(sha(log) == r["log_sha256"], "trial log digest")
+    log_sha = sha(log)
+    require(log_sha == r["log_sha256"], "trial log digest")
     raw, stages = unpack_stages(log, kind)
     text = log.decode()
     require("Traceback" not in text and text.count("Error:") == 2 * mutant, "unexpected diagnostics")
@@ -263,7 +284,7 @@ def audit(run, kind, cache, inputs, packet, status, externals):
     copies = set(re.findall(r" -R (/.*?/kuzelan-trial-[^/ \n]+)/build/model Riscv ", text))
     require(len(copies) == 1, "expected one disposable build root")
     return (dict(run=run.name, argv=r["argv"], wrapper_status=status, child_status=r["exit_code"],
-                 record_sha256=sha(record_bytes), transcript_sha256=sha(log), packet_sha256=packet,
+                 record_sha256=sha(record_bytes), transcript_sha256=log_sha, packet_sha256=packet,
                  workdir=copies.pop(), harness_seconds=harness_wall, driver_seconds=float(wall),
                  driver_rss_bytes=int(rss), time_rss_bytes=time_rss, driver_storage_kib=int(disk), build_kib=int(build),
                  stages=stages, artifacts=ids, word=word.hex(), direct_reports=direct, direct_closed=closed, **semantic),
@@ -271,18 +292,20 @@ def audit(run, kind, cache, inputs, packet, status, externals):
 
 
 def compare_trial(kind, result, images, trials, witness_images):
-    if kind == "witness":
+    if not trials:
+        require(kind in ("witness", "proof"), "expected a clean baseline")
         return
     require(all(v["workdir"] != result["workdir"] for v in trials.values()), "reused disposable checkout")
+    witness = trials["witness"] if "witness" in trials else trials["proof"]
     if kind == "mutation":
         for name, artifact_bytes in images.items():
             ref = witness_images[name]
             delta = [i for i, pair in enumerate(zip(ref, artifact_bytes, strict=True)) if pair[0] != pair[1]]
             require(delta == ([64, 65] if name == "first.o" else [4096, 4097]), name + ": changes outside rd")
         for path in ("build/k03/Step.v", "build/k03/Lifted.v", "build/k03/Guard.v", "build/k03/Replay.v"):
-            require(result["artifacts"][path] == trials["witness"]["artifacts"][path], "changed proof " + path)
+            require(result["artifacts"][path] == witness["artifacts"][path], "changed proof " + path)
         return
-    baseline = trials["proof" if kind == "restore" else "witness"]
+    baseline = trials["proof"] if kind == "restore" else witness
     require(images == witness_images, "changed clean binaries")
     actual = result["artifacts"]
     expected = baseline["artifacts"]
@@ -435,7 +458,7 @@ def supervise(argv, tmp, roots, out, deadline, measurement):
                 measurement.update(wrapper_status=p.returncode, outer_seconds=time.monotonic() - start)
 
 
-def verify(cache, extra, archive, summary):
+def verify(cache, extra, archive, summary, trial_plan):
     inputs = manifest()
     frozen = b"".join(Path("evidence/K0.3.md").read_bytes().splitlines(keepends=True)[4:66])
     require(sha(frozen) == FROZEN, "the K0.3 frozen requirement has changed")
@@ -463,7 +486,7 @@ def verify(cache, extra, archive, summary):
         require(checked.returncode == 0, "host pin verification failed, see pins.log")
         change = 0
         witness_images = {}
-        for kind in KINDS:
+        for kind in trial_plan["trial_kinds"]:
             require(manifest() == inputs, "candidate changed between trials")
             argv = command(kind, cache)
             wrapper = archive / (kind + ".log")
@@ -474,23 +497,27 @@ def verify(cache, extra, archive, summary):
             limit = change + 3600 if kind in ("mutation", "restore") else float("inf")
             status = supervise(argv, tmp, roots, wrapper, limit, current)
             output = wrapper.read_bytes()
-            run = Path(single(r"^Local trial only\. Inspect (.+)$", output.decode()))
+            text = output.decode()
+            run = Path(single(r"^Local trial only\. Inspect (.+)$", text))
             require(run.parent == archive.parent and run.name.startswith("K0.3-" + kind + "-"), "trial record path")
             current.update(run=run.name, wrapper_sha256=sha(output))
-            require(single(r"^Process exit (-?\d+)\. Inspect the semantic outcome separately\.$", output.decode())
+            require(single(r"^Process exit (-?\d+)\. Inspect the semantic outcome separately\.$", text)
                     == str(status), "recorded wrapper process exit")
             result, images = audit(run, kind, cache, inputs, packet, status, externals)
             require(Path(result["workdir"]).parent == tmp and not Path(result["workdir"]).exists(), "unexpected build directory")
             compare_trial(kind, result, images, summary["trials"], witness_images)
-            if kind == "witness":
+            if kind == trial_plan["obligations"]["witness"]:
                 witness_images = images
             result["supervision"] = summary.pop("current")
             summary["trials"][kind] = result
             if kind == "restore":
                 summary["change_through_restore_seconds"] = time.monotonic() - change
                 require(summary["change_through_restore_seconds"] < 3600, "mutation/restoration wall limit")
-            print(f"  {run.name} exit {status}, {result['direct_closed']}/{result['direct_reports']} direct closed, "
-                  f"{result['combined_closed']} combined closed, {current['outer_seconds']:.1f}s", flush=True)
+            combined = f"{result['combined_closed']} combined closed" if kind in THREE_BUILD else "direct only"
+            if kind == "mutation":
+                combined = "Step and Universal rejected x5"
+            print(f"  {run.name} exit {status}, {result['word']}, {result['direct_closed']}/{result['direct_reports']} "
+                  f"direct closed, {combined}, {current['outer_seconds']:.1f}s", flush=True)
         for name, argv in [("check", ["./dev", "check"]), ("impact", ["./dev", "impact", "K0.3"]),
                            ("metrics", ["./dev", "metrics", "K0.3"])]:
             log = archive / (name + ".log")
@@ -500,9 +527,10 @@ def verify(cache, extra, archive, summary):
             summary["checks"][name] = dict(argv=argv, exit_code=status, sha256=sha(log.read_bytes()))
             require(status == 0, f"{name} exited {status}")
             if name == "metrics":
-                for kind in KINDS:
+                metrics = log.read_text()
+                for kind in trial_plan["trial_kinds"]:
                     outcome = "nonzero" if kind == "mutation" else "zero"
-                    count = single(rf"^{kind} {outcome} count=(\d+) total_seconds=[\d.]+$", log.read_text())
+                    count = single(rf"^{kind} {outcome} count=(\d+) total_seconds=[\d.]+$", metrics)
                     require(int(count) > 0, "missing local trial count for " + kind)
         require(manifest() == inputs, "candidate changed during replay")
         disk_usage(roots)
@@ -511,6 +539,8 @@ def verify(cache, extra, archive, summary):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cache", type=Path, help="read-only verified tool cache")
+    parser.add_argument("--three-build", action="store_true",
+                        help="run proof (including witness), mutation and restore (including clean replay)")
     parser.add_argument("--also-count", type=Path, action="extend", nargs="+", default=[],
                         help="additional setup archives or other evidence to include in 20 GiB")
     args = parser.parse_args()
@@ -524,21 +554,28 @@ def main():
     evidence.mkdir(mode=0o700, exist_ok=True)
     require(evidence.stat().st_uid == os.getuid() and evidence.stat().st_mode & 0o777 == 0o700, "evidence directory privacy")
     archive = Path(tempfile.mkdtemp(prefix="verify-k03-", dir=evidence))
-    summary = dict(schema="k03-verification-v1", status="incomplete")
+    trial_plan = plan(args.three_build)
+    summary = trial_plan.copy() if args.three_build else dict(schema=trial_plan["schema"], status=trial_plan["status"])
     print(f"evidence {archive}", flush=True)
     def interrupted(signum, frame):
         raise KeyboardInterrupt(f"signal {signum}")
     signal.signal(signal.SIGTERM, interrupted)
     signal.signal(signal.SIGHUP, interrupted)
     try:
-        verify(cache, args.also_count, archive, summary)
+        verify(cache, args.also_count, archive, summary, trial_plan)
         summary["status"] = "matched"
     except (Exception, KeyboardInterrupt) as exc:
         summary.update(status="failed", error=f"{type(exc).__name__}: {exc}")
         raise
     finally:
-        (archive / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
-    print(f"Five trials matched. {archive / 'summary.json'}", flush=True)
+        report = archive / "summary.json"
+        data = (json.dumps(summary, indent=2, sort_keys=True) + "\n").encode()
+        report.write_bytes(data)
+    if args.three_build:
+        print("Three trials matched. Proof includes witness. Restore includes clean replay.")
+    else:
+        print("Five trials matched.")
+    print(f"{report}\nSHA-256 {sha(data)}", flush=True)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,17 @@ From the root of a checkout containing the complete K0.3 inputs, run this comman
 python3 -I -B tools/k03_verify.py "$HOME/dev/kuzelan/kernel-k03-tools-v1/cache"
 ```
 
-The [verifier](../tools/k03_verify.py) checks installed pins, then supervises and audits five trials in fresh copies. The witness, proof, restore and replay must exit zero. The destination-register mutation must exit one after the changed instruction retires and Rocq rejects the specified x5 obligation. The verifier checks the records against the candidate manifest and the [fixed predictions](../evidence/K0.3.md#witness-and-distinguishing-control). It also runs `./dev check`, `./dev impact K0.3` and `./dev metrics K0.3`. Inspect the summary printed on completion and the corresponding trial logs. The local `.evidence` directory must be ignored, untracked and mode 0700. The verifier creates it when absent.
+The default [verifier](../tools/k03_verify.py) checks installed pins, then supervises and audits five trials in fresh copies. The witness, proof, restore and replay must exit zero. The destination-register mutation must exit one after the changed instruction retires and Rocq rejects the specified x5 obligation. The verifier checks the records against the candidate manifest and the [fixed predictions](../evidence/K0.3.md#witness-and-distinguishing-control). It also runs `./dev check`, `./dev impact K0.3` and `./dev metrics K0.3`. Inspect the summary printed on completion and the corresponding trial logs. The local `.evidence` directory must be ignored, untracked and mode 0700. The verifier creates it when absent.
+
+To run the witness, proof, mutation, restoration and clean replay in three fresh builds, use this command for the candidate and its independent clean reproduction.
+
+```sh
+python3 -I -B tools/k03_verify.py "$HOME/dev/kuzelan/kernel-k03-tools-v1/cache" --three-build
+```
+
+All three trials run in Universal mode (`--universal`). The first clean proof includes the witness. The mutation must retire the changed instruction and both Step and Universal must reject the x5 obligation. The restored build reruns the witness and full proof as the clean replay. The verifier compares the two clean Universal builds and records the mapping from five obligations to three trials in its `k03-verification-v2` summary.
+
+Only the five-build plan runs an independent direct-only witness and direct-only replay. It also compares the clean direct-only witness with the clean Universal proof for identical binaries, shared artifacts and common non-link stage transcripts. The three-build plan omits these checks. Use five builds for changes to the driver, mode selection, auditing or cross-mode comparisons. The default five-build plan writes the original v1 summary format. Both plans include the harness, impact and metrics checks.
 
 The verifier uses the cache read-only. It budgets the cache prefix, its trial evidence and temporary work together. Pass `--also-count` with any additional archived inputs or related evidence that count toward the 20 GiB working-storage limit. A failed pin check, unexpected outcome or missing resource measurement leaves the run incomplete.
 

@@ -16,28 +16,56 @@ Run `./dev` from the repository root with a POSIX shell, Git and Python 3.10 or 
 | Command | Result | Limit |
 | --- | --- | --- |
 | `check` | Validate the headline and stage counts, nonempty row fields, IDs, declared dependencies, release coverage and presence of all five M5 labels. Run the harness tests in disposable directories | Checks structure. A wrong theorem or missing semantic dependency can still pass |
-| `packet ID [--role ROLE]` | Print a Markdown template with the step, prerequisites, control and review fields | The template always includes “Open work packet”. Check the applicable evidence record for each prerequisite |
+| `packet ID [--role ROLE [--brief]]` | Print the step, prerequisites and control. The brief role packet includes the trial input digest | Check the applicable evidence record for each prerequisite |
 | `impact ID` | Print the step and all its transitive dependants in document order | Include other affected work if the graph is incomplete. Reassess all steps when the common contract or tooling changes |
 | `matrix` | List M5 gates, their prerequisite closure and the whole K7.11 release closure | The order includes workflow dependencies. Review the actual theorem dependency graph separately |
 | `trial ID KIND -- COMMAND ...` | Run one explicitly chosen command in a temporary copy and capture a local record | The kind labels the intended check. Inspect the actual output |
-| `verify K0.1` | Replay the finite user-mode memory model and its three negative controls with Lean | Only K0.1 has a replay command. A match cannot approve a result |
-| `metrics ID` | Summarise local trial records and optional manual counts | A nonzero exit may be deliberate. Counts say nothing about proof validity |
+| `verify K0.1` | Replay the finite user-mode memory model and its three negative controls with Lean | A match cannot approve a result. For K0.3 use the [pinned verifier](k03-tools.md#replay-the-candidate) |
+| `compare ID PATH --sha256 HEX` | Compare the current trial inputs to a pinned trial or K0.3 summary | Advisory. Review the actual changes and the prior evidence |
+| `metrics ID` | Summarise local trials, manual counts and optional usage from selected Codex sessions | A nonzero trial exit may be deliberate. Token counts measure only the selected sessions |
 
 Use one row per line in the five-column step tables. Separate dependency IDs with comma and space. Mark each M5 criterion in the K7 implementation cell with bold formatting, for example **M5.4**. Update the roadmap counts if splitting a row. Review changes to IDs against historical evidence.
 
 **A trial copy is not a sandbox.** It isolates ordinary edits made through relative paths. Commands inherit the environment, filesystem permissions and network access of the invoking process. Review inputs and commands for side effects. Never pass secrets or untrusted programs. Keep raw logs private.
 
-## Prepare a handoff
+## Coordinator workflow
 
-Use `--role` to tailor a packet to the assignment. The specification reviewer challenges the claim before implementation, the implementer keeps the agreed controls fixed and the final reviewer independently checks the complete candidate.
+1. **Plan one claim.** Check the roadmap row and applicable prerequisite records. Freeze the scope, assumptions, witness, expected observations and semantic rejection after an independent specification challenge. Keep an unresolved dependency open and label dependent experiments provisional.
+2. **Assign coherent work.** Keep an implementation and its regression tests together. When delegation is authorised, start a fresh context for each unit, including sequential assignments. Give at most three independent scopes to workers at once, with one writer per path and no recursive delegation. Match reasoning effort to the difficulty of the obligation. Send the short role packet, permitted paths, fixed requirement and evidence references. Use the references to inspect sources and failures directly. Wait for completion or a blocker instead of repeatedly polling or forwarding logs.
+3. **Integrate before the full run.** Use focused tests while editing. Freeze the combined candidate, inspect tracked and untracked changes, and check the replay instructions, tool availability and pins. Run `./dev impact ID` and assess actual semantic dependencies. Run the witness, each mutation with its predicted rejection, restoration, clean replay and affected checks. When the verifier already ran a check on that candidate, inspect its recorded result once.
+4. **Hand off by reference.** Give a fresh independent reviewer the original requirement, complete candidate, controls and reproduction commands. The reviewer checks the full change and reproduces it in a separate clean checkout against the same input digest and pins. A short handoff names the base and candidate digest, changed paths, commands and outcomes, evidence paths and digests, open findings and untested claims. Keep raw logs and failed runs private. For a material fix, freeze the new candidate and repeat affected checks and independent review. For a possible reporting edit, follow [the comparison rules](#compare-a-later-candidate).
+5. **Keep release authority explicit.** Only the maintainer can accept the claim. If publication is authorised, use one workstream for the authorised release actions and destination.
+
+### Role packets
 
 ```sh
-./dev packet K0.2 --role spec-reviewer
-./dev packet K0.2 --role implementer
-./dev packet K0.2 --role reviewer
+./dev packet K0.3 --role spec-reviewer --brief
+./dev packet K0.3 --role implementer --brief
+./dev packet K0.3 --role reviewer --brief
 ```
 
-The packet includes the local checkout path, HEAD, working tree status and evidence paths for direct prerequisites. Record the comparison base and exact candidate separately, including untracked changes. A file marked `present` still needs a human check for acceptance and applicability. Printing a packet grants no permissions.
+Each brief identifies the local checkout, HEAD, worktree status and input digest, then gives the requirement, control, prerequisites and role instructions. Run `./dev packet ID --role ROLE` with the same step and role for the full handoff checklist. Record the comparison base if it differs from HEAD. A prerequisite marked `present` still needs a scope and acceptance check. Printing a packet grants no permissions.
+
+### Compare a later candidate
+
+Use the SHA-256 of the prior record **file** from the reviewed handoff. Set `prior_record` to its local path and `reviewed_sha256` to that independently recorded digest.
+
+```sh
+./dev compare K0.3 "$prior_record" --sha256 "$reviewed_sha256"
+```
+
+A finished `trial.json` requires its adjacent `output.log` with the recorded digest. A matched K0.3 `summary.json` supplies the previous verifier's reported results. Inspect its supporting evidence to establish what ran. Use regular evidence files and physical parent directories. On macOS, `/tmp` and `/var` can be symlinks. Resolve the containing directory and append the literal filename to keep the file's own symlink check effective.
+
+```sh
+prior_dir=$(cd -P /tmp/prior-run && pwd -P) &&
+  ./dev compare K0.3 "$prior_dir/summary.json" --sha256 "$reviewed_sha256"
+```
+
+The comparison lists added, removed and modified trial inputs, including modes. Its digest covers tracked and nonignored untracked working files. Inspect exclusions, external tools, pins and environment separately. Exit status 0 confirms that the comparison completed, including when it reports that replay is required.
+
+The only possible reporting edits are same-mode content changes to an existing `README.md` and, for K0.3, a same-mode text append within the existing final maintainer decision in `evidence/K0.3.md`. A change to instructions in one of those files can still be material. Any change to `docs/harness.md` requires replay of affected results.
+
+A possible reporting edit requires `./dev check` and human review of the complete delta and the previous independent reproduction. The reviewer may carry the earlier proof evidence forward only when the edit reports an already reproduced result and preserves its scope and meaning. Bind the decision to both candidate digests and the reviewed record. For changes to the contract, profile, checker, tools, assumptions, exclusions or environment, or any uncertain difference, replay affected obligations and renew review. Equal input digests alone establish file identity. The command cannot authorise evidence reuse or acceptance.
 
 ## Replay K0.1
 
@@ -59,6 +87,17 @@ The overall command exits 0 only if all nine trials match. On a timeout or misma
 ## Track local effort
 
 `./dev metrics K0.2` reads local records without writing. It groups trial counts and elapsed seconds by kind and process outcome, including harness errors. Incomplete, malformed or skipped records have unknown durations.
+
+To measure Codex tokens for a task, pass one complete local session JSONL for the coordinator and one for each distinct worker. The file order identifies workers in the output. Set the variables below to the session paths and UTC window for the work.
+
+```sh
+./dev metrics K0.3 --usage "$coordinator_session" "$reviewer_session" \
+  --since "$start_utc" --until "$end_utc"
+```
+
+Use timestamps such as `2026-12-25T12:00:00Z`. Bounds are optional. The start is inclusive and the end exclusive. For a window within a session the command subtracts its last cumulative sample before the start from the last sample inside. A session starting within the window begins at zero.
+
+The report reads the selected files locally and prints counts per session and in total without saving or uploading the logs. If a valid session lacks a required sample, the report prints `worker=N usage=unknown` with the reason and still shows measured worker usage, trial totals and manual totals. It prints `selected_total=unknown` and exits nonzero. Duplicate sessions, malformed or unreadable session files and invalid inputs are rejected. Cached input is included in input tokens. Keep manual increments, including any manually recorded tokens, separate. These counts do not establish a bill or savings.
 
 To add measured work, supply nonnegative integer increments. For example, if a review took 12 human minutes and found one issue, run the following once.
 
