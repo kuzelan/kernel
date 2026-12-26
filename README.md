@@ -31,14 +31,16 @@ All 16 [QEMU qualification checks](docs/k02-profile.md#target-qualification-chec
 Run these commands from the repository root with a POSIX shell, Git and Python 3.10 or later.
 
 ```sh
-./dev check
+./dev check --structure
 ./dev packet K0.2
 ./dev matrix
 ```
 
-`check` validates the roadmap structure and runs the harness tests. `packet` prints a step’s requirements, prerequisites and control. `matrix` lists the declared dependencies of each M5 criterion and the final release. None of these commands checks a Lean proof or approves a result.
+`check --structure` validates the roadmap. `packet` prints a step’s requirements, prerequisites and control. `matrix` lists the declared dependencies of each M5 criterion and the final release. None of these commands checks a Lean proof or approves a result.
 
 ## Contributing
+
+Use [focused checks](docs/harness.md#coordinator-workflow) during development. An independent reviewer runs the full `./dev check` once on the frozen candidate at handoff. The maintainer runs the checks manually on that candidate before merging the reviewed PR. The merge itself records approval.
 
 Keep the implementation, executable specification, proofs, image builder, service and replay scripts together so reviewers can trace changes from instructions to proofs. Version the reproduction instructions, expected results and review records. Keep raw logs private under `.evidence/`. Record provenance and check licensing before importing source code.
 

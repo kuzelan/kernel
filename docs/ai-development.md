@@ -2,13 +2,13 @@
 
 [Instructions](../AGENTS.md) · [Harness](harness.md) · [Proof rules](proofs.md)
 
-AI assistants can propose changes or independently review another contributor’s work. The pinned proof checker verifies formal statements under their stated assumptions. Only the human maintainer can accept a step. Each change should establish one new claim, preserve earlier obligations and leave enough evidence for another contributor to reproduce the result.
+AI assistants can propose changes or independently review another contributor’s work. The pinned proof checker verifies formal statements under their stated assumptions. The human maintainer approves a change by merging the reviewed PR. Each change should establish one new claim, preserve earlier obligations and leave enough evidence for another contributor to reproduce the result.
 
 ## Roles and responsibilities
 
 | Role | Responsibility | Evidence |
 | --- | --- | --- |
-| Maintainer | Own the intended behaviour, supported configurations, trusted assumptions, release decision and authorised use of external services | Reviewed policy, decisions and exact scope |
+| Maintainer | Own the intended behaviour, supported configurations, trusted assumptions, release decision and authorised use of external services | Reviewed policy, merged PR and exact scope |
 | Specification reviewer | Challenge quantifiers, premises, missing observations, progress and vacuity before seeing a proposed proof | A distinguishing case, or explicit reasoning about why the claim has the intended strength |
 | Implementer | Keep the change small, prove the implementation against the fixed requirement and reproduce failures | Implementation, proof terms, tests and clean replay instructions |
 | Independent reviewer | Read the original requirement and the complete candidate, rerun the critical checks in a fresh environment and question the trusted boundary | Separate findings with locations, reproducible evidence and proposed corrections |
@@ -18,9 +18,9 @@ A fresh AI session can challenge a specification or review a change. Record the 
 
 ### Evidence ownership
 
-Only one person or agent writes the step record at a time. The implementer maintains `evidence/<ID>.md` and may mark it only **open** or **provisional**. Reviewers supply separate findings and replay evidence by reference. If independent review is unavailable, work may continue provisionally.
+One writer maintains `evidence/<ID>.md` at a time. Before freeze the implementer identifies the exact claim proposed for acceptance, its limits and any open or provisional work. Reviewers provide findings and replay evidence by reference. Without independent review, work remains provisional.
 
-The human maintainer takes responsibility for the decision, assesses the review, resolves disagreements and alone may mark the step **accepted** or **superseded**. The implementer resumes responsibility for further work on a new version. Preserve previous decisions.
+The maintainer assesses the review, resolves disagreements and [runs the checks manually](harness.md#coordinator-workflow) before merge. The merge accepts only the proposed claim supported by the evidence. Keep review references and manual results outside the frozen files. No separate sign-off or decision edit is needed. Preserve previous decisions when starting a new version.
 
 ## Contribution requirements
 
@@ -29,7 +29,7 @@ The human maintainer takes responsibility for the decision, assesses the review,
 3. **Separate experiments from acceptance.** One writer per file. Divide independent work by agreed interfaces. Keep toolchain experiments, mock services and diagnostic images clearly labelled. Never allow a changed fixture, weakened assertion, ignored exception, unchecked lemma, skipped test, timeout or unreviewed trust expansion to make a gate pass.
 4. **Require a failure for the right reason.** Decide the distinguishing witness before running a mutation. Alter one relevant behaviour in a disposable copy. Inspect the semantic outcome and the expected rejected obligation. A syntax error, unrelated crash, stale log or different hash is insufficient. Restore the original and replay in a fresh copy. Retain the smallest useful counterexample.
 5. **State the scope of each result.** Distinguish tests, target observations and assumptions from proofs. For each proof, specify whether it covers a model, source code or linked instructions. Report safety, confidentiality and progress separately. For a new invariant, supply its boot case, step preservation and failure cases. For a two-run property, record both inputs and which choices may be paired.
-6. **Check what changed.** Inspect the complete diff and new files, verifier settings, build flags, dependencies, test discovery and the final axiom list. Compare claim names and counts with the intended set. Recheck dependants after changes to the contract, platform, tools or proof. Changes to the harness require controls against its own mistakes.
+6. **Check what changed.** Inspect the complete diff and new files, verifier settings, build flags, dependencies, test discovery and the final axiom list. Compare claim names and counts with the intended set. Recheck affected dependants after changes to the contract, platform, tools or proof. Changes to the harness require controls against its own mistakes.
 7. **Limit what leaves the machine.** Use synthetic fixtures. Inspect an exact allowlist before sending a review bundle. Honour the authorised account, project and purpose. Exclude secrets, raw logs, local settings and unrelated files. Do not grant reviewers execution or write access when a text review is sufficient.
 8. **Record the evidence.** Use the [record fields](proofs.md#record-format) to document exact inputs, changes, commands, checked claims, known failures, unresolved assumptions and the smallest remaining experiment.
 
@@ -43,4 +43,4 @@ An AI reviewer qualifies for independent technical review only in a fresh sessio
 
 ## Unresolved issues
 
-If authorisation is missing, leave the external action pending and work locally. If a proof fails, reduce the counterexample before adding features. If a tool is unavailable, record the exact gap. Test disputed claims against the same requirement and submit the evidence to the maintainer for a recorded decision. A deadline cannot justify weakening a theorem.
+If authorisation is missing, leave the external action pending and work locally. If a proof fails, reduce the counterexample before adding features. If a tool is unavailable, record the exact gap. Test disputed claims against the same requirement and refer the evidence to the maintainer for resolution. A deadline cannot justify weakening a theorem.

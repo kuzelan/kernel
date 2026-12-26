@@ -7,7 +7,8 @@ The harness checks the roadmap structure, lists dependencies and records local t
 Run `./dev` from the repository root with a POSIX shell, Git and Python 3.10 or later on `PATH`. The harness works before the first commit and needs no network or AI account. Use a normal checkout with no active writer throughout a trial or replay sequence.
 
 ```sh
-./dev check
+./dev check --structure
+./dev check --only test_dev_handoff test_dev_metrics
 ./dev packet K0.1
 ./dev impact K0.1
 ./dev matrix
@@ -15,7 +16,9 @@ Run `./dev` from the repository root with a POSIX shell, Git and Python 3.10 or 
 
 | Command | Result | Limit |
 | --- | --- | --- |
-| `check` | Validate the headline and stage counts, nonempty row fields, IDs, declared dependencies, release coverage and presence of all five M5 labels. Run the harness tests in disposable directories | Checks structure. A wrong theorem or missing semantic dependency can still pass |
+| `check --structure` | Validate counts, row fields, IDs, dependencies, release coverage and M5 labels | Roadmap structure only |
+| `check --only MODULE ...` | Run selected harness tests | Use one or more exact test module basenames without `.py` |
+| `check` | Validate the roadmap and run the full harness suite | Independent review at handoff and the maintainer’s manual run. Does not check proofs |
 | `packet ID [--role ROLE [--brief]]` | Print the step, prerequisites and control. The brief role packet includes the trial input digest | Check the applicable evidence record for each prerequisite |
 | `impact ID` | Print the step and all its transitive dependants in document order | Include other affected work if the graph is incomplete. Reassess all steps when the common contract or tooling changes |
 | `matrix` | List M5 gates, their prerequisite closure and the whole K7.11 release closure | The order includes workflow dependencies. Review the actual theorem dependency graph separately |
@@ -30,11 +33,12 @@ Use one row per line in the five-column step tables. Separate dependency IDs wit
 
 ## Coordinator workflow
 
-1. **Plan one claim.** Check the roadmap row and applicable prerequisite records. Freeze the scope, assumptions, witness, expected observations and semantic rejection after an independent specification challenge. Keep an unresolved dependency open and label dependent experiments provisional.
+1. **Plan one claim.** Check the roadmap row. For each prerequisite verify the maintainer’s merge of the reviewed PR and its evidence, or a historical acceptance record. Check scope and applicability at the required revision. Freeze the scope, assumptions, witness, expected observations and semantic rejection after an independent specification challenge. Keep an unresolved dependency open and label dependent experiments provisional.
 2. **Assign coherent work.** Keep an implementation and its regression tests together. When delegation is authorised, start a fresh context for each unit, including sequential assignments. Give at most three independent scopes to workers at once, with one writer per path and no recursive delegation. Match reasoning effort to the difficulty of the obligation. Send the short role packet, permitted paths, fixed requirement and evidence references. Use the references to inspect sources and failures directly. Wait for completion or a blocker instead of repeatedly polling or forwarding logs.
-3. **Integrate before the full run.** Use focused tests while editing. Freeze the combined candidate, inspect tracked and untracked changes, and check the replay instructions, tool availability and pins. Run `./dev impact ID` and assess actual semantic dependencies. Run the witness, each mutation with its predicted rejection, restoration, clean replay and affected checks. When the verifier already ran a check on that candidate, inspect its recorded result once.
-4. **Hand off by reference.** Give a fresh independent reviewer the original requirement, complete candidate, controls and reproduction commands. The reviewer checks the full change and reproduces it in a separate clean checkout against the same input digest and pins. A short handoff names the base and candidate digest, changed paths, commands and outcomes, evidence paths and digests, open findings and untested claims. Keep raw logs and failed runs private. For a material fix, freeze the new candidate and repeat affected checks and independent review. For a possible reporting edit, follow [the comparison rules](#compare-a-later-candidate).
-5. **Keep release authority explicit.** Only the maintainer can accept the claim. If publication is authorised, use one workstream for the authorised release actions and destination.
+3. **Check only what changed during development.** Inspect the diff and untracked files. Check edited text and links, use `--structure` for roadmap structure and select relevant tests with `--only`. Use `./dev impact ID` to plan. Trace actual dependencies and rerun only affected commands and proofs, including the witness, each predicted rejection, restoration and clean replay where applicable.
+4. **Freeze for independent review.** Check the inputs, tool pins and reproduction instructions. Identify the claim proposed for acceptance and any gaps in the [step record](proofs.md#record-format). Give a fresh independent read-only reviewer the original requirement, complete candidate and controls. In a separate clean checkout at the same input digest and pins, the reviewer inspects the whole change, reproduces the required results and runs the full `./dev check` once. The author does not duplicate this run. After material fixes repeat affected checks and freeze again for fresh review. Follow [the comparison rules](#compare-a-later-candidate) for reporting edits.
+5. **Hand off for a manual run.** Give the maintainer the base, candidate digest, changed paths, exact commands, expected and observed outcomes, evidence paths and digests, findings and untested claims. Before merge the maintainer runs the checks on that candidate, including `./dev check` (expect exit 0, valid roadmap and passing harness tests) and the applicable pinned replay. If the verifier includes the full check, each person counts it once in their own run. Keep review references and manual results outside the frozen inputs. Keep logs and failures private.
+6. **Approval by merge.** The maintainer approves the change by merging the reviewed PR. Acceptance covers only the proposed claim supported by the evidence. Open issues and provisional results remain unresolved. Passing tests and unmerged PRs confer no approval. No separate sign-off, decision or status edit is required. Do not repeat checks solely for a commit, push, PR, merge or release. Use one workstream for separately authorised release actions.
 
 ### Role packets
 
@@ -63,9 +67,9 @@ prior_dir=$(cd -P /tmp/prior-run && pwd -P) &&
 
 The comparison lists added, removed and modified trial inputs, including modes. Its digest covers tracked and nonignored untracked working files. Inspect exclusions, external tools, pins and environment separately. Exit status 0 confirms that the comparison completed, including when it reports that replay is required.
 
-The only possible reporting edits are same-mode content changes to an existing `README.md` and, for K0.3, a same-mode text append within the existing final maintainer decision in `evidence/K0.3.md`. A change to instructions in one of those files can still be material. Any change to `docs/harness.md` requires replay of affected results.
+Only content edits to the existing `README.md` and, for K0.3, an append within the existing final maintainer decision in `evidence/K0.3.md` qualify for consideration as reporting edits. File modes must stay unchanged. All other evidence changes and all roadmap edits are material.
 
-A possible reporting edit requires `./dev check` and human review of the complete delta and the previous independent reproduction. The reviewer may carry the earlier proof evidence forward only when the edit reports an already reproduced result and preserves its scope and meaning. Bind the decision to both candidate digests and the reviewed record. For changes to the contract, profile, checker, tools, assumptions, exclusions or environment, or any uncertain difference, replay affected obligations and renew review. Equal input digests alone establish file identity. The command cannot authorise evidence reuse or acceptance.
+For possible reporting edits run lightweight checks on the delta. A human must inspect the entire diff, the earlier independent reproduction, the pinned `trial.json` and log (or K0.3 summary and supporting evidence), source and tool pins and environment. Carry evidence forward only for an already reproduced result with unchanged meaning and scope. Reference both candidate digests and the prior record digest in the handoff. Comparison is advisory and cannot grant acceptance. For material or uncertain differences, including changed instructions, assumptions, exclusions or tools, replay affected obligations and freeze again for independent review.
 
 ## Replay K0.1
 
@@ -82,7 +86,7 @@ The sequence starts with the witness and proof. It runs `write-store`, `read-pee
 * Each of the six clean runs must exit 0 and match seven observations and nine named theorem reports with no axioms.
 * Each mutation must exit 1 and show the changed decision against the fixed policy and the expected `authority_exact` failure. Disregard theorem reports that use `sorryAx` during error recovery.
 
-The overall command exits 0 only if all nine trials match. On a timeout or mismatch, inspect the reported trial directories and preserve the failure. Lean checks the theorems. Review the statements, assumptions and tools independently. Only the maintainer decides acceptance. Processor enforcement remains open.
+The overall command exits 0 only if all nine trials match. On a timeout or mismatch, inspect the reported trial directories and preserve the failure. Lean checks the theorems. Review the statements, assumptions and tools independently. Processor enforcement remains open.
 
 ## Track local effort
 
@@ -127,12 +131,12 @@ Check the reported run directories. Require the original matrix, the specific `c
 
 ## Running a trial
 
-* Prepare a packet and create the versioned decision record at `evidence/<ID>.md` using the [record fields](proofs.md#record-format). Follow the [evidence ownership rules](ai-development.md#evidence-ownership). Keep independent specification review and final reproduction separate.
+* Prepare a packet and create the versioned evidence record at `evidence/<ID>.md` using the [record fields](proofs.md#record-format). Follow the [evidence ownership rules](ai-development.md#evidence-ownership). Keep independent specification review and final reproduction separate.
 * For each `witness`, `proof`, `mutation`, `restore` or `replay`, supply a reviewed noninteractive command explicitly. Make the mutation inside that one trial, with a versioned driver when possible. The harness never takes commands from the roadmap. Use reviewed time limits for expensive tools. The general `trial` command has no timeout.
 * Use the repository root without Git directory, worktree or index overrides. Ensure the system temporary directory is outside the checkout. Every launch uses a new copy of tracked and nonignored untracked files from the working tree. It excludes Git history and local ignored outputs. A missing tracked file, symlink, submodule or special input can block copying. Global Git excludes may omit untracked files. Check that the input manifest covers every intended source, including the checker. Provide required external toolchains separately. The copy is removed on completion. Emit essential diagnostics to standard output or standard error.
 * Inspect the new `.evidence/<ID>-<kind>-*/` directory. It contains `packet.md`, the combined output in `output.log` and a `trial.json` record. A completed record includes input checksums and modes, command arguments, timestamps, harness Python version, raw process status and log checksum. Check that `state` is `finished`, `exit_code` matches the expected child status and the log shows the required semantic outcome.
 * A manifest describes the initial files only. Inspect the actual mutation, resolved tools, environment, proof scope, assumptions and output independently.
-* Reviewers replay from a separate clean checkout and pinned tools. Do not trust author-supplied logs, mutable harness code or labels on their own. Only a maintainer may record acceptance after the proof and review requirements have been met.
+* Reviewers replay from a separate clean checkout and pinned tools. Do not trust author-supplied logs, mutable harness code or labels on their own.
 
 ## Trial status
 
