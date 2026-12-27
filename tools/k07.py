@@ -1,4 +1,4 @@
-"""Build one K0.7 trial inside a disposable ./dev copy. Use k07_verify.py for audit."""
+"""Build one K0.7 and K0.8 trial inside a disposable ./dev copy. Use k07_verify.py for audit."""
 
 import argparse
 import json
@@ -21,21 +21,33 @@ import k06
 import k06_externs
 import k06_image
 import k07_externs as universal
+import k08_observe
 
 PROOF = Path("build/k07")
+COMPARISON = Path("build/k08")
 ASSEMBLY = Path("proof/k07/trip.s")
 ADVANCE, REPEAT = "    addi x10, x10, 4\n", "    addi x10, x10, 0\n"
 PRIOR = "3e50191844ede0ef17cc5b1db6478ba7a3db0f9603909c06ba893b564d17e8c1"
-CONTROLS = ("Resumed", "UniversalResumed")
-STAGES = ("image", *k05_externs.MODULES, *k06_externs.MODULES, "Required", *universal.MODULES,
-          "Universal", "UniversalCheck", "UniversalRequired", *CONTROLS)
+PRIOR_MODULES = (*k05_externs.MODULES, *k06_externs.MODULES, "Required")
+UNIVERSAL = ("Universal", "UniversalCheck", "UniversalRequired", "UniversalResumed")
+STAGES = ("image", "observe", *PRIOR_MODULES, *universal.MODULES, "Traces", "Resumed", "Observed", *UNIVERSAL)
+# Each control, with the obligations it must break and the stages it leaves out.
+CONTROLS = {"repeat": ("Resumed", "UniversalResumed"), "exchange": ("Observed",)}
+OMITTED = {"repeat": ("observe", "Traces", "Observed"), "exchange": UNIVERSAL}
 THEOREMS = ("saved_pc_returns", "round_trip", "resumed_instruction", "agrees_with_k06", "linked_trips", "trip_witness")
 OBLIGATIONS = ("resumed_pc_required", "linked_word_advances")
-CHECKED = {**k06.CHECKED, "Universal": (*k06.THEOREMS, *THEOREMS), "Round": THEOREMS,
-           **dict.fromkeys(CONTROLS, OBLIGATIONS)}
+COMPARED = ("observed_program", "observed_call_required", "observed_states_certified", "observed_challenges",
+            "recorded_runs_certified")
+CHECKED = {**k06.CHECKED, "Universal": (*k06.THEOREMS, *THEOREMS, "certified_call"), "Round": THEOREMS,
+           "Certified": ("certified_call",), "Observed": COMPARED,
+           **dict.fromkeys(CONTROLS["repeat"], OBLIGATIONS)}
 FIELDS = ("pc_before fetch_privilege fetch_trigger_reentrance instbits result_kind pre_dispatch pc_after "
           "nextpc_after privilege_after x5 x6 x10 x11 minstret mcycle mtime mip mstatus mcause mepc mtval "
           "mscratch post_dispatch retbool event_count").split()
+
+
+def stages(control):
+    return tuple(name for name in STAGES if name not in OMITTED.get(control, ()))
 
 
 def assembly(repeat):
@@ -44,15 +56,20 @@ def assembly(repeat):
     return source.replace(ADVANCE, REPEAT) if repeat else source
 
 
-def sources(data):
+def sources(data, traces=None):
     # The unmodified K0.6 modules import this accepted file for its constants.
-    # Only Files describes the K0.7 images.
+    # Only Files describes the K0.7 images, and only Traces the QEMU runs.
     prior = k06_image.rocq_input(json.dumps(k06_image.expected_probe("ecall")))
     require(sha(prior) == PRIOR, "changed K0.6 input")
     result = k06.sources(prior)
     result["Files"] = data.decode()
-    for name in (*universal.MODULES[1:], "Resumed"):
+    for name in ("Steps", "Round"):
         result[name] = Path(f"proof/k07/{name}.v").read_text()
+    for name in ("Decode", "Certified"):
+        result[name] = Path(f"proof/k08/{name}.v").read_text()
+    result["Resumed"] = Path("proof/k07/Resumed.v").read_text()
+    if traces:
+        result.update(Traces=traces, Observed=Path("proof/k08/Observed.v").read_text())
     return result
 
 
@@ -122,7 +139,7 @@ def rejection(module, source, code, output):
     """Accept only the PC mismatch in resumed_pc_required, the first obligation."""
     proof = "  all: clear; vm_compute; reflexivity."
     lines = source.splitlines()
-    require(module in CONTROLS and lines.count(proof) == 2, "missing fixed proofs")
+    require(module in CONTROLS["repeat"] and lines.count(proof) == 2, "missing fixed proofs")
     line = lines.index(proof) + 1
     start = proof.index("reflexivity")
     # The fixed proof clears its context, so neither message lists an environment.
@@ -132,55 +149,106 @@ def rejection(module, source, code, output):
             f"{module}: expected only resumed_pc_required rejection at line {line}")
 
 
+def verdicts(output, exchanged):
+    """The decoder's verdict and first difference for both runs, as Rocq prints them."""
+    calls, differences = [], []
+    for b in (0x80000000, 0x87dfe000):
+        call, trap = b + 4100, b + 4
+        calls.append(f"Mismatch PreTrapPC {call} {trap}" if exchanged else f"OneCall {call} 291 {call + 4}")
+        differences.append(f"Some (2%nat, 0%nat, Some {call}, Some {trap})" if exchanged else "None")
+    printed = (f"= [{'; '.join(calls)}] : list Verdict = [{'; '.join(differences)}] "
+               ": list (option (nat * nat * option Z * option Z)) ")
+    text = " ".join(output.split()) + " "
+    require(text.startswith(printed), f"Observed: unexpected verdicts {text[:200]}")
+    return dict(calls=calls, differences=differences), text[len(printed):]
+
+
+def mismatch(source, code, output):
+    """Accept only the exchanged PCs in observed_call_required, after observed_program has passed."""
+    wanted, rest = verdicts(output, True)
+    expected = "; ".join(f"OneCall {b + 4100} 291 {b + 4104}" for b in (0x80000000, 0x87dfe000))
+    proof = "  vm_compute. reflexivity."
+    lines = [n for n, line in enumerate(source.splitlines(), 1) if line == proof]
+    require(len(lines) == 4, "missing fixed proofs")
+    message = (f'File "./Observed.v", line {lines[1]}, characters 14-25: Error: Unable to unify '
+               f'"[{expected}]" with "[{"; ".join(wanted["calls"])}]". ')
+    require(code == 1 and rest == message, f"Observed: expected only observed_call_required rejection: {rest[:200]}")
+
+
 def folder(stage):
-    return PROOF if stage in (*universal.MODULES, "Resumed") else k06.folder(stage)
+    if stage in ("Decode", "Certified", "Traces", "Observed"):
+        return COMPARISON
+    return PROOF if stage in ("Files", "Steps", "Round", "Resumed") else k06.folder(stage)
 
 
-def command(stage, cache, lean, root):
+def command(stage, cache, lean, qemu, root):
+    zig = cache / k05.ZIG
     if stage == "image":
-        return Path("."), [sys.executable, "-I", "-B", "tools/k07_image.py", lean, cache / k05.ZIG]
-    if folder(stage) != PROOF:
+        return Path("."), [sys.executable, "-I", "-B", "tools/k07_image.py", lean, zig]
+    if stage == "observe":
+        return Path("."), [sys.executable, "-I", "-B", "tools/k08_observe.py", qemu, zig]
+    if folder(stage) not in (PROOF, COMPARISON):
         return k06.command(stage, cache, lean, root)
-    return PROOF, [cache / SWITCH / "bin/rocq", "c", "-q", "-R", root / k05.MODEL, "Riscv", "-R", root / k05.PROOF,
-                   "K05", "-R", root / k06.PROOF, "K06", "-R", ".", "K07", stage + ".v"]
+    argv = [cache / SWITCH / "bin/rocq", "c", "-q", "-R", root / k05.MODEL, "Riscv", "-R", root / k05.PROOF, "K05",
+            "-R", root / k06.PROOF, "K06"]
+    if folder(stage) == COMPARISON:
+        argv += ["-R", root / PROOF, "K07", "-R", ".", "K08"]
+    else:
+        argv += ["-R", ".", "K07"]
+    return folder(stage), [*argv, stage + ".v"]
 
 
-def replay(cache, lean, repeat, trial):
+def replay(cache, lean, qemu, control, trial):
     import k05_image
     import k07_image
     print("trial_root", Path.cwd(), flush=True)
+    repeat = control == "repeat"
     source = assembly(repeat)
     if repeat:
         ASSEMBLY.write_text(source)
     k03.identify(ASSEMBLY, sha(source.encode()))
     k03.prepare(cache, cache / SWITCH, k05.MODEL)
-    for path in (PROOF, k06.PROOF, k05.PROOF, k05.COMBINED):
+    for path in (COMPARISON, PROOF, k06.PROOF, k05.PROOF, k05.COMBINED):
         path.mkdir()
-    _, image = trial.run("image", command("image", cache, lean, Path.cwd())[1])
+    _, image = trial.run("image", command("image", cache, lean, qemu, Path.cwd())[1])
     artifacts = k07_image.audit_log(image, lean, cache / k05.ZIG)
     require(artifacts.pop("case") == ("repeat" if repeat else "advance"), "wrong linked instruction")
     data = (PROOF / "Files.v").read_bytes()
     require(data == k05_image.linked_from_log(image), "linked transcription mismatch")
-    files = sources(data)
-    files.update(universal.generate((k05.MODEL / "rv64d.v").read_bytes(), files))
+    traces = None
+    if not repeat:
+        _, output = trial.run("observe", command("observe", cache, lean, qemu, Path.cwd())[1])
+        runs = k08_observe.audit_log(output, qemu, artifacts)
+        traces = k08_observe.traces_source(runs)
+        require(k08_observe.TRACES.read_text() == traces, "recorded transcription mismatch")
+        if control == "exchange":
+            traces = k08_observe.traces_source({name: k08_observe.exchange(run) for name, run in runs.items()})
+            k08_observe.TRACES.write_text(traces)
+    files = sources(data, traces)
+    if control != "exchange":
+        files.update(universal.generate((k05.MODEL / "rv64d.v").read_bytes(), sources(data)))
     for name in ("riscv_extras.vo", "rv64d_types.vo"):
         shutil.copyfile(k05.MODEL / name, k05.COMBINED / name)
         k03.identify(k05.COMBINED / name, k03.digest(k05.MODEL / name))
-    for name in STAGES[1:]:
-        cwd, argv = command(name, cache, lean, Path.cwd())
+    for name in stages(control):
+        if name in ("image", "observe"):
+            continue
+        cwd, argv = command(name, cache, lean, qemu, Path.cwd())
         path = cwd / (name + ".v")
-        if name not in ("Files", "Config"):
+        if name not in ("Files", "Traces", "Config"):
             with path.open("x") as target:
                 target.write(files[name])
         k05.check_source(name, path, files[name])
-        reject = repeat and name in CONTROLS
+        reject = name in CONTROLS.get(control, ())
         code, output = trial.run(name, argv, cwd, allow_rejection=reject)
         obj = path.with_suffix(".vo")
         if name in ("Entry", "Trap", "Round", "Universal"):
             witnesses(name, output, repeat)
+        if name == "Observed":
+            verdicts(output, reject)
         if reject:
             require(not obj.exists(), f"{name}: object despite rejection")
-            rejection(name, files[name], code, output)
+            mismatch(files[name], code, output) if name == "Observed" else rejection(name, files[name], code, output)
             continue
         k03.identify(obj, k03.CONFIG_VO if name == "Config" else None)
         for theorem in CHECKED.get(name, ()):
@@ -188,17 +256,20 @@ def replay(cache, lean, repeat, trial):
     for name, pin in artifacts.items():
         path = (PROOF if name == "Files.v" else Path("build/k04")) / name
         require(k03.digest(path) == pin, "changed artifact " + name)
-    return int(repeat)
+    return int(control is not None)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cache", type=Path)
     parser.add_argument("lean", type=Path)
-    parser.add_argument("--repeat", action="store_true", help="omit the advance of the saved PC")
+    parser.add_argument("qemu", type=Path)
+    parser.add_argument("--control", choices=CONTROLS,
+                        help="omit the advance of the saved PC, or exchange the recorded PCs around the trap")
     args = parser.parse_args()
     require(not Path(".git").exists() and Path.cwd().name.startswith("kuzelan-trial-")
-            and args.cache.is_absolute() and args.lean.is_absolute(), "expected disposable copy and absolute pins")
+            and args.cache.is_absolute() and args.lean.is_absolute() and args.qemu.is_absolute(),
+            "expected disposable copy and absolute pins")
     os.umask(0o077)
     start = time.monotonic()
     for sig in (signal.SIGALRM, signal.SIGTERM):
@@ -207,7 +278,7 @@ def main():
     k03.BUILD.mkdir()
     trial = k03.Trial(args.cache)
     try:
-        return replay(args.cache, args.lean, args.repeat, trial)
+        return replay(args.cache, args.lean, args.qemu, args.control, trial)
     finally:
         print(f"trial seconds={time.monotonic()-start:.6f} peak_rss_bytes={trial.rss} "
               f"sampled_storage_kib={trial.disk} build_kib={k03.disk_kib(k03.BUILD)}", flush=True)
@@ -218,4 +289,4 @@ if __name__ == "__main__":
         sys.exit(main())
     except Exception:
         traceback.print_exc()
-        sys.exit(2)  # Reserve 1 exclusively for both semantic rejections.
+        sys.exit(2)  # Reserve 1 exclusively for the semantic rejections.

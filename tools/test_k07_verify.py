@@ -1,4 +1,4 @@
-"""Synthetic K0.7 verifier controls. No compiler, toolchain or source mutation in these tests."""
+"""Synthetic K0.7 and K0.8 verifier controls. No compiler, toolchain, QEMU or source mutation in these tests."""
 
 from itertools import product
 from pathlib import Path
@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import k07_verify as verifier
-from k07_verify import driver, k05_externs, k07_image, universal
+from k07_verify import driver, k05_externs, k07_image, k08_observe, universal
 from k03_verify import sha
 import test_k05_verify as k05_test
 from test_k05_verify import ACTIVE, ALL, MODEL, RESOURCE_LOG, SAMPLES, TYPES
@@ -20,7 +20,7 @@ from test_k06_verify import statements
 BASES = (2147483648, 2279596032)
 FULL = ("call_performs opens retires_call traps_call calls_app calls_finish handler_calls saved_pc_returns "
         "entry_calls resumed_call round_calls round_trip same_state agrees_with_k06 linked_trips linked_resume "
-        "trip_witness resumed_pc_required").split()
+        "trip_witness resumed_pc_required calls_firstn certified_call recorded_runs_certified").split()
 OTHER = {"fetches": ["plat_term_write"], "user_site": ["plat_term_write"], "does_mret": ["cancel_reservation"],
          "does_read_mepc": ["get_16_random_bits"], "does_write_mepc": ["get_16_random_bits"],
          "active": ACTIVE[1:], "resumed_instruction": ACTIVE[1:]}  # valid_reservation is absent
@@ -29,6 +29,15 @@ OBLIGATIONS = ["resumed_pc_required", "linked_word_advances"]
 REJECTED = 'File "./{}.v", line {}, characters 26-37:\nError: Unable to unify "4104" with "4100".\n'
 LINKED = {False: b"Definition first_entry := 1.\n", True: b"Definition first_entry := 2.\n"}
 FIELDS = driver.FIELDS
+COMPARED = ["observed_program", "observed_call_required", "observed_states_certified", "observed_challenges",
+            "recorded_runs_certified"]
+CONTROLS = {"proof": None, "repeat": "repeat", "exchange": "exchange", "restore": None}
+CALLS = "OneCall 2147487748 291 2147487752; OneCall 2279600132 291\n        2279600136"
+SWAPPED = "Mismatch PreTrapPC 2147487748 2147483652;\n        Mismatch PreTrapPC 2279600132 2279596036"
+FIRST = ("Some (2%nat, 0%nat, Some 2147487748, Some 2147483652);\n        "
+         "Some (2%nat, 0%nat, Some 2279600132, Some 2279596036)")
+EXCHANGED = ('File "./Observed.v", line {}, characters 14-25:\nError: Unable to unify\n "['
+             + CALLS + ']"\nwith\n "[' + SWAPPED + ']".\n')
 
 
 def transcript(repeat=False, change=None):
@@ -68,6 +77,12 @@ def transcript(repeat=False, change=None):
             rows.append("[" + ";\n         ".join(map(str, [base, pending, *(v for c in calls for v in c)])) + "]")
         text += "     = [" + ";\n        ".join(rows) + "]\n     : list (list Z)\n"
     return text
+
+
+def verdicts(exchanged=False):
+    calls, first = (SWAPPED, FIRST) if exchanged else (CALLS, "None; None")
+    return (f"     = [{calls}]\n     : list Verdict\n     = [{first}]\n"
+            "     : list (option (nat * nat * option Z * option Z))\n")
 
 
 class Observations(unittest.TestCase):
@@ -134,9 +149,11 @@ class Sources(unittest.TestCase):
         self.assertEqual(clean, (verifier.ROOT / "proof/k07/trip.s").read_text())
         pairs = zip(clean.splitlines(), changed.splitlines(), strict=True)
         self.assertEqual([p for p in pairs if p[0] != p[1]], [("    addi x10, x10, 4", "    addi x10, x10, 0")])
-        # No Rocq source depends on the case except through the linked bytes.
-        self.assertEqual({k for k, v in driver.sources(LINKED[False]).items()
-                          if v != driver.sources(LINKED[True])[k]}, {"Files"})
+        # No Rocq source depends on the case except through the linked bytes, or on a run except through Traces.
+        self.assertEqual({k for k, v in driver.sources(LINKED[False], "a").items()
+                          if v != driver.sources(LINKED[True], "a")[k]}, {"Files"})
+        self.assertEqual({k for k, v in driver.sources(LINKED[False], "a").items()
+                          if v != driver.sources(LINKED[False], "b")[k]}, {"Traces"})
 
     @patch.object(k05_externs, "MODEL", sha(MODEL))
     def test_universal_arguments(self):
@@ -144,12 +161,12 @@ class Sources(unittest.TestCase):
         generated = universal.generate(MODEL, files)
         body, after = generated["Universal"].split("End K05Externals.\n")
         self.assertEqual(re.findall(r"^Variable (\w+) : (\w+)\.", body, re.M), list(TYPES.items()))
-        self.assertFalse(re.search(r"^Axiom |^Print Assumptions |K0[567] Require", body, re.M))
-        for module, start in (("Steps", "Definition Allowed"), ("Round", "Inductive HandlerCase")):
-            text = files[module]
-            self.assertIn(text[text.index(start):text.index("Print Assumptions")], body)
+        self.assertFalse(re.search(r"^Axiom |^Print Assumptions |K0[5-8] Require", body, re.M))
+        for module, start in (("Steps", "Definition Allowed"), ("Round", "Inductive HandlerCase"),
+                              ("Decode", "Definition field_count"), ("Certified", "Definition observe")):
+            self.assertIn(files[module][files[module].index(start):].partition("Print Assumptions")[0], body)
         reports = re.findall(r"^Print Assumptions (\w+)\.", after, re.M)
-        direct = [n for m in verifier.MODULES if m not in ("Check", "Required", "Resumed")
+        direct = [n for m in verifier.MODULES if m not in ("Check", "Required", "Resumed", "Observed")
                   for n in k05_externs.reports(files[m])]
         self.assertEqual(reports, [*direct, *("witness_" + name for name in ALL)])
         # The K0.5 and K0.6 obligations are generated as before.
@@ -194,42 +211,50 @@ def exported(module, names):
     return text
 
 
-def outputs(files, repeat):
+def outputs(files, control=None):
     closed = verifier.k05_verify.CLOSED + "\n"
-    result = k06_test.outputs(files, False)
-    result["image"] = "rocq " + files["Files"].encode().hex() + "\n"
-    names = {module: k05_externs.reports(files[module]) for module in (*universal.MODULES, "Resumed")}
-    for module in universal.MODULES:
+    repeat = control == "repeat"
+    result = k06_test.outputs(files, False) if control != "exchange" else k06_test.outputs(
+        files | {name: "" for name in driver.UNIVERSAL}, False)
+    result.update(image="rocq " + files["Files"].encode().hex() + "\n", observe="run\n")
+    names = {module: k05_externs.reports(files[module]) for module in (*universal.MODULES, "Observed") if module in files}
+    for module in names:
         result[module] = "".join(map(report, names[module]))
     rows = transcript(repeat) + statements(THEOREMS)
     result["Round"] = rows + result["Round"]
-    proofs = [name for module in universal.MODULES for name in names[module]]
-    start = result["Universal"].index("Arguments ") if "Arguments " in result["Universal"] else 0
-    start = min(start, result["Universal"].index("Expands to: "))
-    prior, rest = result["Universal"][:start], result["Universal"][start:]
-    end = rest.index(closed)
-    result["Universal"] = (prior + rows + rest[:end]
-                           + exported("Universal", ["start", "Holds", "linked", "word_at", "calls", *proofs])
-                           + rest[end:] + closed * len(proofs))
-    for module in driver.CONTROLS:
-        if repeat:
+    result["Certified"] += statements(["certified_call"])
+    result["Traces"] = ""
+    if control != "exchange":
+        proofs = [name for module in universal.MODULES for name in names[module]]
+        start = result["Universal"].index("Arguments ")
+        start = min(start, result["Universal"].index("Expands to: "))
+        prior, rest = result["Universal"][:start], result["Universal"][start:]
+        end = rest.index(closed)
+        result["Universal"] = (prior + rows + statements(["certified_call"]) + rest[:end]
+                               + exported("Universal", ["start", "Holds", "linked", "word_at", "calls", *proofs])
+                               + rest[end:] + closed * len(proofs))
+        result["UniversalResumed"] = (exported("UniversalResumed", OBLIGATIONS) + closed * 2 + statements(OBLIGATIONS))
+    result["Resumed"] = "".join(map(report, OBLIGATIONS)) + statements(OBLIGATIONS)
+    if repeat:
+        for module in ("Resumed", "UniversalResumed"):
             line = files[module].splitlines().index("  all: clear; vm_compute; reflexivity.") + 1
             result[module] = REJECTED.format(module, line)
-        elif module == "Resumed":
-            result[module] = "".join(map(report, OBLIGATIONS)) + statements(OBLIGATIONS)
-        else:
-            result[module] = exported(module, OBLIGATIONS) + closed * 2 + statements(OBLIGATIONS)
-    return {stage: result[stage] for stage in driver.STAGES}
+    elif control == "exchange":
+        lines = [n for n, text in enumerate(files["Observed"].splitlines(), 1) if text == "  vm_compute. reflexivity."]
+        result["Observed"] = verdicts(True) + EXCHANGED.format(lines[1])
+    else:
+        result["Observed"] = verdicts() + result["Observed"] + statements(COMPARED)
+    return {stage: result[stage] for stage in driver.stages(control)}
 
 
-def artifact_log(cache, files, repeat):
-    ids = {"proof/k07/trip.s": sha(driver.assembly(repeat).encode())}
+def artifact_log(cache, files, control):
+    ids = {"proof/k07/trip.s": sha(driver.assembly(control == "repeat").encode())}
     for name, source in files.items():
         path = str(driver.folder(name) / name) + ".v"
         ids[path] = sha(source.encode())
-        if not (repeat and name in driver.CONTROLS):
+        if name not in driver.CONTROLS.get(control, ()):
             # These have the same source in both cases. Their objects also depend on Files.
-            linked = files["Files"] if name in ("Round", "UniversalCheck", "UniversalRequired") else ""
+            linked = files["Files"] if name in ("Round", "Certified", "UniversalCheck", "UniversalRequired") else ""
             ids[path + "o"] = (verifier.k03.CONFIG_VO if name == "Config" else
                                sha(("object" + source + linked).encode()))
     return k05_test.artifact_log(cache, {}, False) + "".join(f"{pin} {name}\n" for name, pin in ids.items())
@@ -247,13 +272,18 @@ class Trials(unittest.TestCase):
         for name in ("trial.json", "packet.md"):
             (self.tmp / name).touch()
         # Replace only the pins of the synthetic model and its generated sources.
+        run = dict(trace=[[k, *range(65)] for k in range(10)], before=[0], after=[0])
+        self.runs = {"linked": run, "high": run | {"before": [1]}}
+        swapped = {name: k08_observe.exchange(run) for name, run in self.runs.items()}
         with patch.object(k05_externs, "MODEL", sha(MODEL)):
             self.files = {}
-            for repeat in (False, True):
-                files = driver.sources(LINKED[repeat])
-                self.files[repeat] = files | universal.generate(MODEL, files)
-        clean = {name: sha(text.encode()) for name, text in self.files[False].items()}
-        combined = {repeat: sha(files["Universal"].encode()) for repeat, files in self.files.items()}
+            for control in (None, "repeat"):
+                files = driver.sources(LINKED[control == "repeat"])
+                traces = {} if control else driver.sources(LINKED[False], k08_observe.traces_source(self.runs))
+                self.files[control] = files | traces | universal.generate(MODEL, files)
+            self.files["exchange"] = driver.sources(LINKED[False], k08_observe.traces_source(swapped))
+        clean = {name: sha(text.encode()) for name, text in self.files[None].items()}
+        combined = {control == "repeat": sha(self.files[control]["Universal"].encode()) for control in (None, "repeat")}
         for change in (patch.object(k05_externs, "MODEL", sha(MODEL)),
                        patch.object(verifier.k05_verify, "UNIVERSAL_CHECK", clean["UniversalCheck"]),
                        patch.object(verifier.k06_verify, "UNIVERSAL_REQUIRED", clean["UniversalRequired"]),
@@ -261,29 +291,31 @@ class Trials(unittest.TestCase):
             change.start()
             self.addCleanup(change.stop)
 
-    def semantics(self, repeat, **changed):
-        raw = outputs(self.files[repeat], repeat) | changed
-        return verifier.semantics(raw, self.files[repeat], MODEL, repeat)
+    def semantics(self, control, **changed):
+        raw = outputs(self.files[control], control) | changed
+        return verifier.semantics(raw, self.files[control], MODEL, control)
 
-    def trial(self, kind, case=None, linked=None, edit=lambda log: log, **changed):
-        repeat = kind == "mutation"
-        files, work = self.files[repeat], self.tmp / ("kuzelan-trial-" + kind)
-        log = f"trial_root {work}\n" + artifact_log(self.cache, files, repeat)
-        for name, output in (outputs(files, repeat) | changed).items():
-            cwd, argv = driver.command(name, self.cache, self.lean, work)
-            code = int(repeat and name in driver.CONTROLS)
+    def trial(self, phase, case=None, linked=None, runs=None, edit=lambda log: log):
+        _, kind, control = verifier.PHASES[phase]
+        files, work = self.files[control], self.tmp / ("kuzelan-trial-" + phase)
+        log = f"trial_root {work}\n" + artifact_log(self.cache, files, control)
+        for name, output in outputs(files, control).items():
+            cwd, argv = driver.command(name, self.cache, self.lean, "qemu", work)
+            code = int(name in driver.CONTROLS.get(control, ()))
             log += f"cwd={cwd} " + " ".join(map(str, argv)) + "\n" + output
             log += (f"{name} exit={code} seconds=0.010000 log_bytes={len(output.encode())} "
                     f"sha256={sha(output.encode())}\n")
         log = edit(log + RESOURCE_LOG)
         (self.tmp / "output.log").write_text(log)
-        data = dict(kind=kind, exit_code=int(repeat), argv=[], started=1, finished=2, log_sha256=sha(log.encode()))
-        # Only the image audit is a stand-in. It has its own tests.
+        data = dict(kind=kind, exit_code=int(bool(control)), argv=[], started=1, finished=2, log_sha256=sha(log.encode()))
+        # Only the image and QEMU audits are stand-ins. They have their own tests.
+        repeat = control == "repeat"
         image = {name: f"{name} {repeat}" for name in ("trip.o", "trip.elf", "high.elf", "Checked.lean")}
         image.update({"case": case or ("repeat" if repeat else "advance"),
                       "Files.v": sha(linked or files["Files"].encode())})
-        with patch.object(k07_image, "audit_log", return_value=image):
-            return verifier.audit(self.tmp, data, self.tmp, SAMPLES, self.cache, self.lean) | {
+        with patch.object(k07_image, "audit_log", return_value=image), \
+                patch.object(k08_observe, "audit_log", return_value=runs or self.runs):
+            return verifier.audit(self.tmp, data, self.tmp, SAMPLES, self.cache, self.lean, "qemu", control) | {
                 "candidate_sha256": "same"}
 
     def rejected(self, reason, call, *args, **options):
@@ -291,8 +323,8 @@ class Trials(unittest.TestCase):
             call(*args, **options)
 
     def test_named_rejection(self):
-        for module in driver.CONTROLS:
-            source = self.files[True][module]
+        for module in driver.CONTROLS["repeat"]:
+            source = self.files["repeat"][module]
             lines = [n for n, text in enumerate(source.splitlines(), 1)
                      if text == "  all: clear; vm_compute; reflexivity."]
             self.assertEqual(len(lines), 2)
@@ -309,10 +341,48 @@ class Trials(unittest.TestCase):
             for status in (0, 2, 124, 137, -9):
                 self.rejected(reason, driver.rejection, module, source, status, good)
 
+    def test_named_mismatch(self):
+        source = self.files["exchange"]["Observed"]
+        lines = [n for n, text in enumerate(source.splitlines(), 1) if text == "  vm_compute. reflexivity."]
+        good = verdicts(True) + EXCHANGED.format(lines[1])
+        driver.mismatch(source, 1, good)
+        for bad, reason in (
+            (verdicts() + EXCHANGED.format(lines[1]), "unexpected verdicts"),
+            (good.replace("PreTrapPC", "TrapEntryPC"), "unexpected verdicts"),
+            (good.replace("2147487748 2147483652;", "2147483652 2147487748;", 1), "unexpected verdicts"),
+            (good.replace("(2%nat", "(3%nat", 1), "unexpected verdicts"),
+            (verdicts(True), "expected only observed_call_required"),
+            (verdicts(True) + EXCHANGED.format(lines[0]), "expected only observed_call_required"),  # observed_program
+            (verdicts(True) + EXCHANGED.format(lines[2]), "expected only observed_call_required"),
+            (good + "Error: Timeout!\n", "expected only observed_call_required"),
+            (verdicts(True) + f'File "./Observed.v", line {lines[1]}, characters 14-25:\nError: Stack overflow.\n',
+             "expected only observed_call_required"),
+        ):
+            self.rejected(reason, driver.mismatch, source, 1, bad)
+        for status in (0, 2, 124, -9):
+            self.rejected("expected only observed_call_required", driver.mismatch, source, status, good)
+
+    def test_comparison_outputs(self):
+        raw = outputs(self.files[None])
+        self.assertEqual(self.semantics(None)["verdicts"]["differences"], ["None", "None"])
+        for old, new, reason in (
+            (verdicts(), verdicts(True), "unexpected verdicts"),
+            (verdicts(), "", "unexpected verdicts"),
+            ("[None; None]", "[None; Some (1%nat, 0%nat, Some 1, Some 2)]", "unexpected verdicts"),
+            ("OneCall 2279600132 291", "OneCall 2279600132 292", "unexpected verdicts"),
+            *((statements([name]), "", f"Observed: missing {name}") for name in COMPARED),
+        ):
+            self.assertIn(old, raw["Observed"])
+            self.rejected(reason, self.semantics, None, Observed=raw["Observed"].replace(old, new))
+        self.rejected("Certified: missing certified_call", self.semantics, None,
+                      Certified=raw["Certified"].replace(statements(["certified_call"]), ""))
+        self.rejected("Observed: unexpected verdicts", self.semantics, "exchange", Observed=raw["Observed"])
+
     def test_outputs_and_assumptions(self):
-        for repeat in (False, True):
-            files, raw = self.files[repeat], outputs(self.files[repeat], repeat)
-            expected = self.semantics(repeat)
+        for control in (None, "repeat"):
+            repeat = control == "repeat"
+            files, raw = self.files[control], outputs(self.files[control], control)
+            expected = self.semantics(control)
             for stage in ("Round", "Universal"):
                 wrong = transcript(repeat, (BASES[1], 128, 7, "mepc", 1))
                 for old, new, reason in (
@@ -322,14 +392,14 @@ class Trials(unittest.TestCase):
                     *((statements([name]), "", f"{stage}: missing {name}") for name in THEOREMS),
                 ):
                     self.assertIn(old, raw[stage])
-                    self.rejected(reason, self.semantics, repeat, **{stage: raw[stage].replace(old, new)})
+                    self.rejected(reason, self.semantics, control, **{stage: raw[stage].replace(old, new)})
             # The earlier results are checked again in both cases.
             for stage in ("Trap", "Universal"):
                 bad = raw[stage].replace(k06_test.transcript(), k06_test.transcript(change=(0, 2, "mcause", 2)))
-                self.rejected("mip 0 call 2 mcause", self.semantics, repeat, **{stage: bad})
+                self.rejected("mip 0 call 2 mcause", self.semantics, control, **{stage: bad})
             for stage in ("Required", "UniversalRequired"):
                 bad = raw[stage].replace(statements(["ecall_cause_required"]), "")
-                self.rejected(f"{stage}: missing ecall_cause_required", self.semantics, repeat, **{stage: bad})
+                self.rejected(f"{stage}: missing ecall_cause_required", self.semantics, control, **{stage: bad})
             good = raw["Round"]
             for name, text in (("round_trip", report("round_trip") + "functional_extensionality_dep : Prop\n"),
                                ("round_trip", report("count_next")), ("count_next", report("fetches")),
@@ -337,7 +407,7 @@ class Trials(unittest.TestCase):
                 names = k05_externs.reports(files["Round"])
                 head = good[:re.search(r"^(Axioms:|Closed )", good, re.M).start()]
                 bad = head + "".join(text if key == name else report(key) for key in names)
-                self.rejected(f"Round/{name}: unknown, duplicate or missing assumptions", self.semantics, repeat,
+                self.rejected(f"Round/{name}: unknown, duplicate or missing assumptions", self.semantics, control,
                               Round=bad)
             good = raw["Universal"]
             closed = verifier.k05_verify.CLOSED + "\n"
@@ -350,41 +420,52 @@ class Trials(unittest.TestCase):
                  "external not quantified: round_trip"),
             ):
                 self.assertNotEqual(bad, good)
-                self.rejected(reason, self.semantics, repeat, Universal=bad)
-            self.assertEqual(self.semantics(repeat), expected)
+                self.rejected(reason, self.semantics, control, Universal=bad)
+            self.assertEqual(self.semantics(control), expected)
 
     def test_one_trial_and_comparison(self):
         trials = {}
-        for kind, case, other in (("proof", "advance", "repeat"), ("mutation", "repeat", "advance"),
-                                  ("restore", "advance", "repeat")):
-            trials[kind] = good = self.trial(kind)
+        for phase, control in CONTROLS.items():
+            trials[phase] = good = self.trial(phase)
+            case, other = ("repeat", "advance") if control == "repeat" else ("advance", "repeat")
             self.assertEqual(good["case"], case)
-            self.rejected(f"linked instruction is {other}", self.trial, kind, case=other)
-            self.rejected("compiled input differs from Lean extraction", self.trial, kind, linked=b"other")
+            self.rejected(f"linked instruction is {other}", self.trial, phase, case=other)
+            self.rejected("compiled input differs from Lean extraction", self.trial, phase, linked=b"other")
             for old, new, reason in (
                 ("trial seconds=", "Error: unrelated\ntrial seconds=", "unrelated errors"),
                 ("\nSteps exit=0", "\nSteps exit=124", "Steps: unexpected exit 124"),
                 (" proof/k07/trip.s\n", " proof/k07/other.s\n", "wrong pinned or generated"),
                 (" build/k06/Trap.v\n", " build/k06/Other.v\n", "wrong pinned or generated"),
             ):
-                self.rejected(reason, self.trial, kind, edit=lambda log: log.replace(old, new, 1))
+                self.rejected(reason, self.trial, phase, edit=lambda log: log.replace(old, new, 1))
+            if control != "repeat":  # the compiled traces are the recorded ones
+                self.rejected("wrong pinned or generated", self.trial, phase,
+                              runs=self.runs | {"high": self.runs["linked"]})
         # An object left by a rejected obligation is not a rejection.
-        self.rejected("wrong pinned or generated artifacts", self.trial, "mutation",
-                      edit=lambda log: log.replace("cwd=", "a" * 64 + " build/k07/Resumed.vo\ncwd=", 1))
+        for phase, name in (("repeat", "build/k07/Resumed.vo"), ("exchange", "build/k08/Observed.vo")):
+            self.rejected("wrong pinned or generated artifacts", self.trial, phase,
+                          edit=lambda log: log.replace("cwd=", "a" * 64 + f" {name}\ncwd=", 1))
 
-        def compare(trials):
-            verifier.compare(trials, verifier.CHANGED, "Round", driver)
-
-        compare(trials)
-        for phase, name, reason in (("mutation", "build/k07/Steps.vo", "unexpected mutation"),
-                                    ("mutation", "build/k07/Round.v", "unexpected mutation"),
-                                    ("mutation", "build/k06/Trap.vo", "unexpected mutation"),
-                                    ("restore", "build/k07/Round.vo", "restore changed")):
+        verifier.compare_all(trials)
+        for phase, name, reason in (("repeat", "build/k07/Steps.vo", "unexpected mutation"),
+                                    ("repeat", "build/k07/Round.v", "unexpected mutation"),
+                                    ("repeat", "build/k08/Decode.vo", "unexpected mutation"),
+                                    ("exchange", "build/k08/Observed.v", "unexpected exchange"),
+                                    ("exchange", "build/k08/Certified.vo", "unexpected exchange"),
+                                    ("exchange", "build/k07/Files.v", "unexpected exchange"),
+                                    ("restore", "build/k07/Round.vo", "restore changed"),
+                                    ("restore", "build/k08/Traces.v", "restore changed")):
             changed = trials[phase] | {"identities": trials[phase]["identities"] | {name: "0" * 64}}
-            self.rejected(reason, compare, trials | {phase: changed})
-        self.rejected("restore changed observations", compare,
-                      trials | {"restore": trials["restore"] | {"observations": trials["mutation"]["observations"]}})
-        compare(trials)
+            self.rejected(reason, verifier.compare_all, trials | {phase: changed})
+        for phase, change, reason in (
+            ("restore", {"observations": trials["repeat"]["observations"]}, "restore changed observations"),
+            ("restore", {"verdicts": trials["exchange"]["verdicts"]}, "restore changed verdicts"),
+            ("exchange", {"workdir": trials["proof"]["workdir"]}, "reused trial copy"),
+            ("exchange", {"artifacts": trials["repeat"]["artifacts"]}, "exchange changed artifacts"),
+            ("exchange", {"direct_reports": {}}, "exchange changed direct_reports"),
+        ):
+            self.rejected(reason, verifier.compare_all, trials | {phase: trials[phase] | change})
+        verifier.compare_all(trials)
 
 
 class Evidence(unittest.TestCase):
@@ -394,8 +475,8 @@ class Evidence(unittest.TestCase):
         for name in verifier.PINS:
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "changed pinned input: " + name):
                 verifier.check_inputs(inputs | {name: [sha(b"changed"), 420]})
-        for name in ("tools/k07.py", "evidence/K0.7.md"):
-            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "missing K0.7 inputs"):
+        for name in ("tools/k07.py", "tools/k08_observe.py", "evidence/K0.8.md"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "missing checkpoint inputs"):
                 verifier.check_inputs({key: value for key, value in inputs.items() if key != name})
 
 

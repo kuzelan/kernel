@@ -1,11 +1,11 @@
-"""Extend K0.6's flattened model and proofs with K0.7 over the same typed externals."""
+"""Extend K0.6's flattened model and proofs with K0.7 and K0.8 over the same typed externals."""
 
 from k03_verify import require
 import k05_externs as k05
 import k06_externs as k06
 
 PRIOR = (*k05.MODULES, *k06.MODULES, "Required")
-MODULES = ("Files", "Steps", "Round")
+MODULES = ("Files", "Steps", "Round", "Decode", "Certified")
 # Definitions in the fixed obligations. All reported theorems are exported too.
 EXPORTS = ("exec", "start", "Holds", "linked", "word_at", "calls")
 
