@@ -168,14 +168,14 @@ def audit_log(log, lean, zig):
             "Checked.lean": sha(source), "Bytes.v": sha(linked)}
 
 
-def main():
+def main(step="K0.6", output=LINKED, build=build, audit_log=audit_log):
     start = time.monotonic()
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=f"{step} trial image and transcript audit.")
     parser.add_argument("lean", type=Path)
     parser.add_argument("zig", type=Path)
     args = parser.parse_args()
-    require(Path.cwd() == ROOT and not Path(".git").exists() and LINKED.parent.is_dir()
-            and not k04.OUT.exists() and not LINKED.exists(), "expected fresh K0.6 trial")
+    require(Path.cwd() == ROOT and not Path(".git").exists() and output.parent.is_dir()
+            and not k04.OUT.exists() and not output.exists(), f"expected fresh {step} trial")
     require((platform.system(), platform.machine(), sys.version_info[:3]) ==
             ("Darwin", "arm64", (3, 15, 2)), "expected ARM64 macOS and Python 3.15.2")
     k04.pin(Path(sys.executable), k05.PYTHON)
