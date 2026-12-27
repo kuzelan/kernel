@@ -13,33 +13,38 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import k07_image as image
 
 BASES = {"linked": 0x80000000, "high": 0x87dfe000}
-FILE = {"linked": "trip", "high": "high"}
 WORD = {"advance": "13 05 45 00", "repeat": "13 05 05 00"}
+USER = "93 02 a0 02 73 00 00 00 97 05 00 00"
 
 
-def synthetic_elf(base, word):
+def machine(word):
+    return f"73 00 20 30 73 25 10 34 {word} 73 10 15 34 13 05 30 12 73 00 20 30"
+
+
+def synthetic_elf(base, machine, user):
     # Minimal synthetic headers for this check only. No acceptance claim.
-    data = bytearray(8560)
+    data, machine, user = bytearray(8560), bytes.fromhex(machine), bytes.fromhex(user)
     struct.pack_into("<16sHHIQQQIHHHHHH", data, 0, b"\x7fELF\x02\x01\x01",
                      2, 243, 1, base, 64, 8240, 0, 64, 56, 2, 64, 5, 4)
-    struct.pack_into("<IIQQQQQQ", data, 64, 1, 5, 4096, base, base, 24, 24, 4096)
-    struct.pack_into("<IIQQQQQQ", data, 120, 1, 5, 8192, base + 4096, base + 4096, 12, 4096, 4096)
+    struct.pack_into("<IIQQQQQQ", data, 64, 1, 5, 4096, base, base, len(machine), len(machine), 4096)
+    struct.pack_into("<IIQQQQQQ", data, 120, 1, 5, 8192, base + 4096, base + 4096, len(user), 4096, 4096)
     for i, kind in enumerate([0, 1, 1, 8, 3]):
         data[8244 + 64*i] = kind
-    data[4096:4120] = bytes.fromhex(f"73 00 20 30 73 25 10 34 {word} 73 10 15 34 13 05 30 12 73 00 20 30")
-    data[8192:8204] = bytes.fromhex("93 02 a0 02 73 00 00 00 97 05 00 00")
+    data[4096:4096+len(machine)] = machine
+    data[8192:8192+len(user)] = user
     return data
 
 
 def files(case):
-    return {name: synthetic_elf(base, WORD[case]) for name, base in BASES.items()}
+    return {name: synthetic_elf(base, machine(WORD[case]), USER) for name, base in BASES.items()}
 
 
-def image_log(data, case):
+def image_log(data, case, pair=image.TRIP):
+    code, page = len(pair.machine[case]), len(pair.user)
     # Model the tool outputs from raw bytes and the specified ranges.
     probes = {}
     for name, b in BASES.items():
-        records = [[5, 4096, b, 24, 24, 4096], [5, 8192, b + 4096, 12, 4096, 4096]]
+        records = [[5, 4096, b, code, code, 4096], [5, 8192, b + 4096, page, 4096, 4096]]
         cells = []
         for address in range(b - 1, b + 8193):
             cell = [address]
@@ -49,23 +54,24 @@ def image_log(data, case):
                     cell += [data[name][offset + d], flags, offset + d] if d < length else [0, flags, None]
             cells.append(cell)
         probes[name] = json.dumps([b, records, cells], separators=(",", ":"))
-    linked = image.rocq_input(probes)
+    linked = image.rocq_input(probes, pair)
     with redirect_stdout(StringIO()) as disk:
         binding = "".join(image.k04.bind(name, data[name]) for name in BASES)
-    fixture = (image.ROOT / "proof/k07/Image.lean").read_bytes()
+    fixture = (image.ROOT / "proof" / pair.step / "Image.lean").read_bytes()
     source = image.k04.program() + b"\n" + fixture.replace(b"-- INPUTS\n", binding.encode())
     lines = [
-        "command trip-assemble zig -cc1as -triple riscv64-unknown-elf -target-cpu generic-rv64 "
-        "-target-feature -c -target-feature -relax -target-abi lp64 -filetype obj -o trip.o trip.s",
-        "stage trip-assemble 0 0.010000", f"artifact trip.o 656 {image.OBJECT[case]}"]
-    for name, file in FILE.items():
+        f"command {pair.name}-assemble zig -cc1as -triple riscv64-unknown-elf -target-cpu generic-rv64 "
+        "-target-feature -c -target-feature -relax -target-abi lp64 -filetype obj "
+        f"-o {pair.name}.o {pair.name}.s", f"stage {pair.name}-assemble 0 0.010000",
+        f"artifact {pair.name}.o {pair.object_length} {pair.objects[case]}"]
+    for name, (file, _, _) in pair.links.items():
         lines += [f"command {file}-link zig ld.lld -m elf64lriscv --threads=1 --no-relax --build-id=none "
-                  f"--fatal-warnings --strip-all -T ../../proof/k07/{file}.ld -o {file}.elf trip.o",
+                  f"--fatal-warnings --strip-all -T ../../proof/{pair.step}/{file}.ld -o {file}.elf {pair.name}.o",
                   f"stage {file}-link 0 0.010000", f"artifact {file}.elf 8560 {image.sha(data[name])}"]
     lines += [disk.getvalue().rstrip(), "binding " + json.dumps(binding),
               f"artifact Checked.lean {len(source)} {image.sha(source)}",
               "command check lean -j1 -t0 -DwarningAsError=true Checked.lean"]
-    for module in ("K04", "K07"):
+    for module in ("K04", pair.step.upper()):
         for line in (image.ROOT / "proof" / module.lower() / "Image.lean").read_text().splitlines():
             if line.startswith("#print axioms "):
                 name = line.split()[-1]
@@ -74,7 +80,7 @@ def image_log(data, case):
                 lines.append(f"'{module}.{name}' {report}")
     lines += [f"transcription {name} " + json.dumps(list(data[name])) for name in BASES]
     lines += [f"probe {name} {probe}" for name, probe in probes.items()]
-    lines += ["stage check 0 0.010000", "rocq " + linked.hex(), f"artifact Files.v {len(linked)} {image.sha(linked)}", ""]
+    lines += ["stage check 0 0.010000", "rocq " + linked.hex(), f"artifact {pair.module}.v {len(linked)} {image.sha(linked)}", ""]
     return "\n".join(lines)
 
 
@@ -85,7 +91,7 @@ def line(log, prefix):
 class Binding(unittest.TestCase):
     def setUp(self):
         self.data = {case: files(case) for case in WORD}
-        pins = patch.object(image, "ELF", {name: {case: image.sha(self.data[case][name]) for case in WORD}
+        pins = patch.dict(image.ELF, {name: {case: image.sha(self.data[case][name]) for case in WORD}
                                            for name in BASES})
         pins.start()
         self.addCleanup(pins.stop)
@@ -104,8 +110,8 @@ class Binding(unittest.TestCase):
 
     def test_third_instruction_and_mixed_files(self):
         log, other = self.logs["advance"], self.logs["repeat"]
-        third = synthetic_elf(BASES["high"], "13 05 85 00")  # an advance of eight
-        self.rejected(log, line(log, "disk high "), "disk high " + third.hex(), "third instruction at T\\+4")
+        third = synthetic_elf(BASES["high"], machine("13 05 85 00"), USER)  # an advance of eight
+        self.rejected(log, line(log, "disk high "), "disk high " + third.hex(), "payload")
         for prefix, reason in (
             ("disk linked ", "disk identity of linked"), ("artifact trip.o ", "object identity"),
             ("artifact high.elf ", "disk identity of high"), ("binding ", "binding word"),

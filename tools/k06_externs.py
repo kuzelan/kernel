@@ -22,7 +22,7 @@ def flatten(name, source, included, body):
     """One module as part of the open Section. Its reports wait until the Section closes."""
     parts = []
     for line in source.splitlines(keepends=True):
-        local = re.fullmatch(r"From (?:Riscv|K0[5-8]) Require Import ([\w ]+)\.\n", line)
+        local = re.fullmatch(r"From (?:Riscv|K\d\d) Require Import ([\w ]+)\.\n", line)
         library = re.fullmatch(r"(From \w+ Require) (Import [\w. ]+\.\n)", line)
         if local:
             imports = local[1].split()

@@ -96,23 +96,24 @@ def predictions(repeat, pending, b):
     ]
 
 
-def observations(output, repeat):
-    """Read both Rocq evaluations and compare every field at both bases."""
+def observations(output, case, fields=FIELDS, predict=predictions):
+    """Read both Rocq evaluations and compare every field of every call at both bases."""
     pattern = r"^     = \[(\[[\d;\s]+\];\s+\[[\d;\s]+\])\]\s*\n     : list \(list Z\)$"
     evaluations = re.findall(pattern, output, re.M)
     require(len(evaluations) == len(re.findall(r"^     = ", output, re.M)) == 2,
             "missing or unexpected witness")
-    width, results = len(FIELDS), []
+    width, results = len(fields), []
     for pending, text in zip((0, 128), evaluations, strict=True):
         for base, row in zip((0x80000000, 0x87dfe000), re.findall(r"\[([^\]]+)\]", text), strict=True):
             values = [int(w) for w in row.split(";")]
-            require(len(values) == 2 + 9 * width and values[:2] == [base, pending],
+            rows = predict(case, pending, base)
+            require(len(values) == 2 + len(rows) * width and values[:2] == [base, pending],
                     "witness length, base or incoming mip")
             calls = []
-            for index, wanted in enumerate(predictions(repeat, pending, base)):
+            for index, wanted in enumerate(rows):
                 start = 2 + width * index
-                call = dict(zip(FIELDS, values[start:start + width], strict=True))
-                for key, value in zip(FIELDS, wanted, strict=True):
+                call = dict(zip(fields, values[start:start + width], strict=True))
+                for key, value in zip(fields, wanted, strict=True):
                     require(call[key] == value,
                             f"base {base:#x} mip {pending} call {index} {key}: {call[key]} != {value}")
                 calls.append(call)
@@ -132,18 +133,18 @@ def witnesses(stage, output, repeat):
     return observations(rest, repeat)
 
 
-def rejection(module, source, code, output):
-    """Accept only the PC mismatch in resumed_pc_required, the first obligation."""
-    proof = "  all: clear; vm_compute; reflexivity."
+def rejection(module, source, code, output, proof="  all: clear; vm_compute; reflexivity.", count=2,
+              difference='"4104" with "4100"', theorem="resumed_pc_required"):
+    """Accept only the given mismatch in the first obligation, here the PC."""
     lines = source.splitlines()
-    require(module in CONTROLS["repeat"] and lines.count(proof) == 2, "missing fixed proofs")
+    require(lines.count(proof) == count, "missing fixed proofs")
     line = lines.index(proof) + 1
     start = proof.index("reflexivity")
     # The fixed proof clears its context, so neither message lists an environment.
     pattern = (rf'File "(?:\./)?{module}\.v", line {line}, characters {start}-{start + 11}:\n'
-               r'Error:\s+Unable to unify "4104" with "4100"\.\s*')
+               rf'Error:\s+Unable to unify {re.escape(difference)}\.\s*')
     require(code == 1 and output.count("Error:") == 1 and re.fullmatch(pattern, output),
-            f"{module}: expected only resumed_pc_required rejection at line {line}")
+            f"{module}: expected only {theorem} rejection at line {line}")
 
 
 def verdicts(output, exchanged):
@@ -256,6 +257,24 @@ def replay(cache, lean, qemu, control, trial):
     return int(control is not None)
 
 
+def limited(tools, body):
+    """Run body on a trial in this disposable copy, within the time limit, and report what it used."""
+    require(not Path(".git").exists() and Path.cwd().name.startswith("kuzelan-trial-")
+            and all(tool.is_absolute() for tool in tools), "expected disposable copy and absolute pins")
+    os.umask(0o077)
+    start = time.monotonic()
+    for sig in (signal.SIGALRM, signal.SIGTERM):
+        signal.signal(sig, k03.interrupted)
+    signal.alarm(1800)
+    k03.BUILD.mkdir()
+    trial = k03.Trial(tools[0])
+    try:
+        return body(trial)
+    finally:
+        print(f"trial seconds={time.monotonic()-start:.6f} peak_rss_bytes={trial.rss} "
+              f"sampled_storage_kib={trial.disk} build_kib={k03.disk_kib(k03.BUILD)}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cache", type=Path)
@@ -264,21 +283,8 @@ def main():
     parser.add_argument("--control", choices=CONTROLS,
                         help="omit the advance of the saved PC, or exchange the recorded PCs around the trap")
     args = parser.parse_args()
-    require(not Path(".git").exists() and Path.cwd().name.startswith("kuzelan-trial-")
-            and args.cache.is_absolute() and args.lean.is_absolute() and args.qemu.is_absolute(),
-            "expected disposable copy and absolute pins")
-    os.umask(0o077)
-    start = time.monotonic()
-    for sig in (signal.SIGALRM, signal.SIGTERM):
-        signal.signal(sig, k03.interrupted)
-    signal.alarm(1800)
-    k03.BUILD.mkdir()
-    trial = k03.Trial(args.cache)
-    try:
-        return replay(args.cache, args.lean, args.qemu, args.control, trial)
-    finally:
-        print(f"trial seconds={time.monotonic()-start:.6f} peak_rss_bytes={trial.rss} "
-              f"sampled_storage_kib={trial.disk} build_kib={k03.disk_kib(k03.BUILD)}", flush=True)
+    return limited((args.cache, args.lean, args.qemu),
+                   lambda trial: replay(args.cache, args.lean, args.qemu, args.control, trial))
 
 
 if __name__ == "__main__":
