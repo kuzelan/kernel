@@ -19,16 +19,18 @@ FINAL = "K7.11"
 
 PREREQUISITES = """For each prerequisite, check for historical acceptance or a reviewed PR
 merged by the maintainer. Verify that the evidence applies at the required revision.
-Keep gaps open and dependent experiments provisional."""
+Keep gaps open and dependent experiments provisional. An unmerged earlier step
+of the same checkpoint is provisional too."""
 
 CHECK_SCOPE = """During development, run only affected checks (`./dev check --only MODULE ...`
-or `./dev check --structure` for the roadmap). Before freeze, separate the
-exact claim proposed for acceptance, if any, from open or provisional work.
-A fresh independent reviewer runs `./dev check` once on frozen inputs
-just before handoff. The author does not repeat it.
-Give the maintainer the exact commands and expected results for this candidate.
-The maintainer runs the checks manually before merging. Each person counts
-`./dev check` once if included in their verifier run.
+or `./dev check --structure` for the roadmap). Finish each step with its
+focused checks and a short independent read. Full verification waits for the
+checkpoint (docs/harness.md). Before freeze, separate the exact claim proposed
+for acceptance, if any, from open or provisional work.
+At the checkpoint a fresh independent reviewer runs the full verification,
+including `./dev check`, once on the final frozen inputs. The author does not
+repeat it. Give the exact commands with expected and observed results in the PR.
+The maintainer reviews the PR and needs no manual rerun.
 The maintainer's merge of the reviewed PR approves only the evidenced scope.
 No separate sign-off, status edit or extra run for merge or release."""
 
@@ -43,13 +45,14 @@ Leave the candidate unchanged and return the challenge by reference.""",
 Freeze the requirement, policy, expected observations and negative controls.
 Raise any correction separately. Implement and prove one change, run the
 witness and each semantic mutation in disposable copies, check the named
-rejections, then restore and replay cleanly. Recheck affected results.
+rejections, then restore. Recheck affected results.
 Hand off the complete candidate for independent review.""",
     'reviewer': """Independently reconstruct the claim and expected observations from the
 original requirement before reading the proposed proof or author logs.
 Review the full diff, untracked files, proof assumptions and checker settings.
-Leave the candidate unchanged. When authorised, reproduce the witness,
-negative controls, semantic failures and clean replay in a separate checkout.
+Leave the candidate unchanged. At the checkpoint, when authorised, reproduce
+the witness, negative controls, semantic failures and clean replay in a
+separate checkout.
 Report findings by reference with locations, severity, minimal fixes,
 coverage, omissions and limits of the checks actually run.""",
 }

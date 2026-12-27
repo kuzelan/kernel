@@ -40,7 +40,7 @@ Run these commands from the repository root with a POSIX shell, Git and Python 3
 
 ## Contributing
 
-Use [focused checks](docs/harness.md#coordinator-workflow) during development. An independent reviewer runs the full `./dev check` once on the frozen candidate at handoff. The maintainer runs the checks manually on that candidate before merging the reviewed PR. The merge itself records approval.
+Use [focused checks](docs/harness.md#coordinator-workflow) during development. At each [checkpoint](docs/harness.md#checkpoints) an independent reviewer runs the full verification, including `./dev check`, once on the final candidate. The maintainer reviews the PR and its evidence. The merge itself records approval.
 
 Keep the implementation, executable specification, proofs, image builder, service and replay scripts together so reviewers can trace changes from instructions to proofs. Version the reproduction instructions, expected results and review records. Keep raw logs private under `.evidence/`. Record provenance and check licensing before importing source code.
 

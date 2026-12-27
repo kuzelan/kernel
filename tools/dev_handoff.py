@@ -181,7 +181,6 @@ def compare(root, steps, args):
               'Replay affected results if in doubt.')
     else:
         print('Replay required. Review the full diff and recheck affected results during development. '
-              'The independent reviewer runs the full check once on the frozen candidate.')
-    print('The maintainer reviews the evidence and runs the checks manually before PR merge. '
-          'Count a full check included in a verifier once per person.')
+              'The independent reviewer must repeat the full run on the final frozen candidate.')
+    print('The maintainer reviews the PR and its evidence before merge.')
     print('Inventory comparison only. Check exclusions and semantics independently. No acceptance or reuse.')
