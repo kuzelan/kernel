@@ -2,7 +2,7 @@
 
 [Instructions](../AGENTS.md) · [Harness](harness.md) · [Proof rules](proofs.md)
 
-AI assistants can propose changes or independently review another contributor’s work. The pinned proof checker verifies formal statements under their stated assumptions. The human maintainer approves a change by merging the reviewed PR. Each change should establish one new claim, preserve earlier obligations and leave enough evidence for another contributor to reproduce the result.
+AI assistants can propose changes or independently review another contributor’s work. The pinned proof checker verifies formal statements under their stated assumptions. The human maintainer approves a change by merging the reviewed PR. Each step should establish one new claim, preserve earlier obligations and leave enough evidence for another contributor to reproduce the result.
 
 ## Roles and responsibilities
 
@@ -20,7 +20,7 @@ A fresh AI session can challenge a specification or review a change. Record the 
 
 One writer maintains `evidence/<ID>.md` at a time. Before freeze the implementer identifies the exact claim proposed for acceptance, its limits and any open or provisional work. Reviewers provide findings and replay evidence by reference. Without independent review, work remains provisional.
 
-The maintainer assesses the review, resolves disagreements and [runs the checks manually](harness.md#coordinator-workflow) before merge. The merge accepts only the proposed claim supported by the evidence. Keep review references and manual results outside the frozen files. No separate sign-off or decision edit is needed. Preserve previous decisions when starting a new version.
+The maintainer assesses the PR, its [independent review and full run](harness.md#coordinator-workflow), and resolves disagreements before merge. The merge accepts only the proposed claim supported by the evidence. Keep review references and run results outside the frozen files. No separate sign-off or decision edit is needed. Preserve previous decisions when starting a new version.
 
 ## Contribution requirements
 

@@ -106,11 +106,14 @@ class Example(unittest.TestCase):
         text = ' '.join(output.split())
         for rule in ('historical acceptance or a reviewed PR merged by the maintainer',
                      'Keep gaps open and dependent experiments provisional',
+                     'unmerged earlier step of the same checkpoint is provisional',
                      'only affected checks',
-                     'reviewer runs `./dev check` once on frozen inputs',
+                     'Full verification waits for the checkpoint',
+                     'reviewer runs the full verification, '
+                     'including `./dev check`, once on the final frozen inputs',
                      'exact claim proposed for acceptance, if any, from open or provisional work',
-                     'exact commands and expected results',
-                     'maintainer runs the checks manually before merging',
+                     'exact commands with expected and observed results in the PR',
+                     'maintainer reviews the PR and needs no manual rerun',
                      "maintainer's merge of the reviewed PR approves only the evidenced scope",
                      'No separate sign-off, status edit or extra run for merge or release'):
             self.assertEqual(text.count(rule), 1, rule)

@@ -45,6 +45,7 @@ A and B may write their own Data. S may read Store and Grants. No role may acces
 * **K0.4–K0.6.** Compare the model’s trap and protection semantics with the selected target. Record unsupported configuration options and any required model changes.
 * **K0.7–K0.10.** Replay the round trip at a second legal base. Two placements test feasibility. K0.7 also requires a proof for one address-dependent instruction at every allowed base. Later machine proofs must cover every placement in the declared family.
 * **K0.12.** After K0.7, the QEMU decoder (K0.8) and protection denial (K0.9) can proceed independently. K0.10 follows K0.9. K0.12 requires both K0.8 and K0.10.
+* **[Checkpoints](../harness.md#checkpoints).** K0.7–K0.8 complete one call and compare it with QEMU. K0.9–K0.10 cover the protection denial and the timer. K0.11–K0.12 supply the shared definitions and the proof route, which K1.1 and K3.1 both need. K0.9 waits for the first merge. K2.1, K4.2 and K5.1 wait for the third.
 
 Rebuild in a fresh directory and record proof and replay times, resource use, the effort to update the proof after a one-instruction change and the limits of the observer.
 

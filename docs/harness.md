@@ -18,7 +18,7 @@ Run `./dev` from the repository root with a POSIX shell, Git and Python 3.10 or 
 | --- | --- | --- |
 | `check --structure` | Validate counts, row fields, IDs, dependencies, release coverage and M5 labels | Roadmap structure only |
 | `check --only MODULE ...` | Run selected harness tests | Use one or more exact test module basenames without `.py` |
-| `check` | Validate the roadmap and run the full harness suite | Independent review at handoff and the maintainer’s manual run. Does not check proofs |
+| `check` | Validate the roadmap and run the full harness suite | Independent review at a [checkpoint](#checkpoints). Does not check proofs |
 | `packet ID [--role ROLE [--brief]]` | Print the step, prerequisites and control. The brief role packet includes the trial input digest | Check the applicable evidence record for each prerequisite |
 | `impact ID` | Print the step and all its transitive dependants in document order | Include other affected work if the graph is incomplete. Reassess all steps when the common contract or tooling changes |
 | `matrix` | List M5 gates, their prerequisite closure and the whole K7.11 release closure | The order includes workflow dependencies. Review the actual theorem dependency graph separately |
@@ -33,12 +33,27 @@ Use one row per line in the five-column step tables. Separate dependency IDs wit
 
 ## Coordinator workflow
 
+Items 1–3 apply to every step. Items 4–6 apply once per [checkpoint](#checkpoints).
+
 1. **Plan one claim.** Check the roadmap row. For each prerequisite verify the maintainer’s merge of the reviewed PR and its evidence, or a historical acceptance record. Check scope and applicability at the required revision. Freeze the scope, assumptions, witness, expected observations and semantic rejection after an independent specification challenge. Keep an unresolved dependency open and label dependent experiments provisional.
 2. **Assign coherent work.** Keep an implementation and its regression tests together. When delegation is authorised, start a fresh context for each unit, including sequential assignments. Give at most three independent scopes to workers at once, with one writer per path and no recursive delegation. Match reasoning effort to the difficulty of the obligation. Send the short role packet, permitted paths, fixed requirement and evidence references. Use the references to inspect sources and failures directly. Wait for completion or a blocker instead of repeatedly polling or forwarding logs.
-3. **Check only what changed during development.** Inspect the diff and untracked files. Check edited text and links, use `--structure` for roadmap structure and select relevant tests with `--only`. Use `./dev impact ID` to plan. Trace actual dependencies and rerun only affected commands and proofs, including the witness, each predicted rejection, restoration and clean replay where applicable.
-4. **Freeze for independent review.** Check the inputs, tool pins and reproduction instructions. Identify the claim proposed for acceptance and any gaps in the [step record](proofs.md#record-format). Give a fresh independent read-only reviewer the original requirement, complete candidate and controls. In a separate clean checkout at the same input digest and pins, the reviewer inspects the whole change, reproduces the required results and runs the full `./dev check` once. The author does not duplicate this run. After material fixes repeat affected checks and freeze again for fresh review. Follow [the comparison rules](#compare-a-later-candidate) for reporting edits.
-5. **Hand off for a manual run.** Give the maintainer the base, candidate digest, changed paths, exact commands, expected and observed outcomes, evidence paths and digests, findings and untested claims. Before merge the maintainer runs the checks on that candidate, including `./dev check` (expect exit 0, valid roadmap and passing harness tests) and the applicable pinned replay. If the verifier includes the full check, each person counts it once in their own run. Keep review references and manual results outside the frozen inputs. Keep logs and failures private.
+3. **Check only what changed during development.** Inspect the diff and untracked files. Check edited text and links, use `--structure` for roadmap structure and select relevant tests with `--only`. Use `./dev impact ID` to plan. Trace actual dependencies and rerun only affected commands and proofs, including the witness, each predicted rejection and restoration where applicable. Before the next step starts, complete the [step checks](#checkpoints).
+4. **Freeze for independent review.** Check the inputs, tool pins and reproduction instructions. For every step in the checkpoint, identify the claim proposed for acceptance and any gaps in its [record](proofs.md#record-format). Give a fresh independent read-only reviewer the original requirement, complete candidate and controls. The reviewer inspects the whole change first. Fix the findings, repeat the affected checks, freeze again and have the independent reviewer check the fixes. When nothing remains to fix, bring the branch up to date with `main`. Then the reviewer runs the full verification once on that final candidate, including the full `./dev check`, in a separate clean checkout at the same input digest and pins. The author does not duplicate this run, but may run a new or changed phase alone to check that the verifier works. After the full run only a reporting edit under [the comparison rules](#compare-a-later-candidate) keeps its result. Any other change needs a new full run.
+5. **Open the PR.** Within the permissions given, commit, push and open the PR once the review is complete and the full run matched its expected outcomes. Confirm that the pushed commit has the verified input digest or differs only by a disclosed reporting edit. State the base, that digest, the run record’s SHA-256, commands, expected and observed outcomes, findings, untested claims, any failed or incomplete full run and any edit made after the full run. Keep review references and run results outside the frozen inputs. Keep raw logs and local paths private. The maintainer reviews the PR and its evidence. No manual rerun is needed before merge.
 6. **Approval by merge.** The maintainer approves the change by merging the reviewed PR. Acceptance covers only the proposed claim supported by the evidence. Open issues and provisional results remain unresolved. Passing tests and unmerged PRs confer no approval. No separate sign-off, decision or status edit is required. Do not repeat checks solely for a commit, push, PR, merge or release. Use one workstream for separately authorised release actions.
+
+### Checkpoints
+
+A checkpoint is one to three steps that are verified, reviewed and merged together in one PR. Choose it before its first step starts and record it in the stage document. End a checkpoint at a design decision, or earlier if waiting for its merge would hold up other work. Also end it early if a step stalls or the change becomes too large to review. Finished steps that do not depend on the stalled one can then merge after a checkpoint review and full run without it. A separate harness or documentation change is its own checkpoint. Its full run is `./dev check` and any affected replay.
+
+| When | Required |
+| --- | --- |
+| Every step | Independent specification challenge before implementation. Witness, proof, each control with its named rejection, and restoration, using focused checks. Assumption report. Evidence record. A short read of the statement, change and record by a fresh independent reviewer. A separate commit when committing is authorised |
+| Checkpoint | Independent review of the whole change. Then one independent full run on the final candidate in a clean checkout, covering every step in it. Fresh builds, universal rechecks, controls, restoration, clean replay and `./dev check`. Then the PR, the maintainer’s review and merge |
+
+* **Provisional until merge.** A later step may build on an earlier one in the same checkpoint. Work outside it waits for the merge, apart from experiments labelled provisional. If a later step changes an earlier one, repeat the affected step checks and have the change read again.
+* **[Universal rechecks](k03-tools.md#replay-the-candidate)** repeat every earlier machine proof, so they wait for the checkpoint. Run one earlier if a step changes the model, the external functions or how proofs depend on them.
+* **One verifier.** Give the checkpoint a single command with phases that can run separately. Extend it for each step instead of copying the previous one.
 
 ### Role packets
 
@@ -52,7 +67,7 @@ Each brief identifies the local checkout, HEAD, worktree status and input digest
 
 ### Compare a later candidate
 
-Use the SHA-256 of the prior record **file** from the reviewed handoff. Set `prior_record` to its local path and `reviewed_sha256` to that independently recorded digest.
+Use the SHA-256 of the prior record **file** from the reviewed PR or handoff. Set `prior_record` to its local path and `reviewed_sha256` to that independently recorded digest.
 
 ```sh
 ./dev compare K0.3 "$prior_record" --sha256 "$reviewed_sha256"
@@ -69,7 +84,7 @@ The comparison lists added, removed and modified trial inputs, including modes. 
 
 Only content edits to the existing `README.md` and, for K0.3, an append within the existing final maintainer decision in `evidence/K0.3.md` qualify for consideration as reporting edits. File modes must stay unchanged. All other evidence changes and all roadmap edits are material.
 
-For possible reporting edits run lightweight checks on the delta. A human must inspect the entire diff, the earlier independent reproduction, the pinned `trial.json` and log (or K0.3 summary and supporting evidence), source and tool pins and environment. Carry evidence forward only for an already reproduced result with unchanged meaning and scope. Reference both candidate digests and the prior record digest in the handoff. Comparison is advisory and cannot grant acceptance. For material or uncertain differences, including changed instructions, assumptions, exclusions or tools, replay affected obligations and freeze again for independent review.
+For possible reporting edits run lightweight checks on the delta. A human must inspect the entire diff, the earlier independent reproduction, the pinned `trial.json` and log (or K0.3 summary and supporting evidence), source and tool pins and environment. Carry evidence forward only for an already reproduced result with unchanged meaning and scope. Reference both candidate digests and the prior record digest in the PR. Comparison is advisory and cannot grant acceptance. For material or uncertain differences, including changed instructions, assumptions, exclusions or tools, replay affected obligations and freeze again for independent review.
 
 ## Replay K0.1
 

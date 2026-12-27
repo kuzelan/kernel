@@ -46,7 +46,7 @@ class Handoff(unittest.TestCase):
         if code:
             self.assertEqual(result.stdout, '')
         else:
-            self.assertIn('manually before PR merge', result.stdout)
+            self.assertIn('maintainer reviews the PR and its evidence before merge', result.stdout)
             self.assertIn('No acceptance or reuse', result.stdout)
         if expected in ('Possible reporting-only', 'Unchanged trial inputs'):
             for text in ('full diff', 'both input digests', 'prior independent reproduction'):
