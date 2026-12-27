@@ -170,7 +170,7 @@ def audit_log(log, lean, zig):
 
 def main(step="K0.6", output=LINKED, build=build, audit_log=audit_log):
     start = time.monotonic()
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=f"{step} trial image and transcript audit.")
     parser.add_argument("lean", type=Path)
     parser.add_argument("zig", type=Path)
     args = parser.parse_args()
