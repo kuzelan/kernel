@@ -18,6 +18,26 @@ def bindings(externals):
     return {**dict.fromkeys(EXPORTS, []), "three_calls": active, "linked_entry": entry}
 
 
+def flatten(name, source, included, body):
+    """One module as part of the open Section. Its reports wait until the Section closes."""
+    parts = []
+    for line in source.splitlines(keepends=True):
+        local = re.fullmatch(r"From (?:Riscv|K0[567]) Require Import ([\w ]+)\.\n", line)
+        library = re.fullmatch(r"(From \w+ Require) (Import [\w. ]+\.\n)", line)
+        if local:
+            imports = local[1].split()
+            require(set(imports) <= included, f"{name}: missing imports")
+            if "rv64d_types" in imports:
+                parts.append("Import rv64d_types (Read_plain).\n")
+        elif library:
+            # K0.5 already loads each library before the Section.
+            require(library[1] + library[2].removeprefix("Import") in body, f"{name}: new library")
+            parts.append(library[2])
+        elif not line.startswith("Print Assumptions "):
+            parts.append(line)
+    return [*parts, "\n"]
+
+
 def generate(model, sources):
     """Return exact sources. Compile with only rv64d_types and riscv_extras."""
     externals = k05.inventory(model)
@@ -27,23 +47,8 @@ def generate(model, sources):
     parts, names = [body], [name for key in k05.MODULES[:-1] for name in k05.reports(sources[key])]
     included = {"rv64d_types", "rv64d", *k05.MODULES[:-1]}
     for name in MODULES:
-        source = sources[name]
-        names.extend(k05.reports(source))
-        for line in source.splitlines(keepends=True):
-            local = re.fullmatch(r"From (?:Riscv|K05|K06) Require Import ([\w ]+)\.\n", line)
-            library = re.fullmatch(r"(From \w+ Require) (Import [\w. ]+\.\n)", line)
-            if local:
-                imports = local[1].split()
-                require(set(imports) <= included, f"{name}: missing imports")
-                if "rv64d_types" in imports:
-                    parts.append("Import rv64d_types (Read_plain).\n")
-            elif library:
-                # K0.5 already loads each library before the Section.
-                require(library[1] + library[2].removeprefix("Import") in body, f"{name}: new library")
-                parts.append(library[2])
-            elif not line.startswith("Print Assumptions "):
-                parts.append(line)
-        parts.append("\n")
+        names.extend(k05.reports(sources[name]))
+        parts.extend(flatten(name, sources[name], included, body))
         included.add(name)
     require(len(names) == len(set(names)), "duplicate assumption reports")
     parts.append("End K05Externals.\nSet Printing Depth 10000.\n")

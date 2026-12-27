@@ -71,7 +71,7 @@ def check_inputs(inputs):
         require(inputs[name][0] == pin, "changed pinned input: " + name)
 
 
-def record(run, kind, argv, inputs, status):
+def record(run, kind, argv, inputs, status, step="K0.6"):
     private(run)
     for filename in ("packet.md", "trial.json", "output.log"):
         file = run / filename
@@ -79,16 +79,16 @@ def record(run, kind, argv, inputs, status):
         require(file.stat().st_mode & 0o777 == 0o600, f"private evidence required: {filename}")
     path = run / "trial.json"
     data = json.loads(path.read_bytes(), object_pairs_hook=unique_object)
-    trial_result(path, data, "K0.6")
+    trial_result(path, data, step)
     require(data["kind"] == kind and data["argv"] == argv and data["python"] == sys.version
             and data["exit_code"] == status == int(kind == "mutation"), "trial identity or exit")
     require(candidate(data["inputs"]) == candidate(inputs), "changed trial inputs")
-    require((run / "packet.md").read_bytes() == packet(plan(ROOT), "K0.6").encode(), "wrong packet")
+    require((run / "packet.md").read_bytes() == packet(plan(ROOT), step).encode(), "wrong packet")
     require(0 < data["finished"] - data["started"] < 1800, "trial time limit")
     return data
 
 
-def stages(log, cache, lean, root, mutate):
+def stages(log, cache, lean, root, mutate, driver=driver):
     """Parse k03.Trial records, checking the full command, boundaries, status and data."""
     raw, metadata, end = {}, [], 0
     pattern = rb"^(\w+) exit=(-?\d+) seconds=(\d+\.\d{6}) log_bytes=(\d+) sha256=([a-f0-9]{64})$"
@@ -113,7 +113,7 @@ def stages(log, cache, lean, root, mutate):
     return raw, metadata
 
 
-def identities(log, cache, sources, mutate):
+def identities(log, cache, sources, mutate, driver=driver, generated=None):
     ids = {}
     for pin, name in re.findall(r"^([a-f0-9]{64}) (.+)$", log, re.M):
         require(name not in ids, "duplicate artifact: " + name)
@@ -137,9 +137,9 @@ def identities(log, cache, sources, mutate):
             obj = str(path.with_suffix(".vo"))
             expected[obj] = k03.CONFIG_VO if name == "Config" else ids.get(obj)
     require(ids == expected, "wrong pinned or generated artifacts")
-    require(ids["build/universal/Universal.v"] == UNIVERSAL[mutate]
-            and ids["build/universal/UniversalCheck.v"] == k05_verify.UNIVERSAL_CHECK
-            and ids["build/universal/UniversalRequired.v"] == UNIVERSAL_REQUIRED,
+    generated = generated or {"Universal": UNIVERSAL[mutate], "UniversalCheck": k05_verify.UNIVERSAL_CHECK,
+                              "UniversalRequired": UNIVERSAL_REQUIRED}
+    require(all(ids[f"build/universal/{name}.v"] == pin for name, pin in generated.items()),
             "changed universal proof or obligations")
     return ids
 
@@ -164,10 +164,9 @@ def dependencies(arguments, mutate):
     return result
 
 
-def direct(raw, sources, arguments, mutate):
-    required = dependencies(arguments, mutate)
+def direct(raw, sources, required, modules):
     reports = {}
-    for module in MODULES[:-1] if mutate else MODULES:
+    for module in modules:
         text = sources[module]
         names = k05_externs.reports(text)
         proofs = re.findall(r"\b(?:Theorem|Lemma|Corollary|Proposition|Fact|Example|Remark)\s+(\w+)", text)
@@ -214,7 +213,7 @@ def semantics(raw, sources, model, mutate):
             continue
         for theorem in theorems:
             require(k03.checked(raw[name], theorem), f"{name}: missing {theorem}")
-    reports = direct(raw, sources, arguments, mutate)
+    reports = direct(raw, sources, dependencies(arguments, mutate), MODULES[:-1] if mutate else MODULES)
     proofs = [name for name in reports if name not in ("user_mode_required", *driver.OBLIGATIONS)]
     closed = len(proofs) + len(externals)
     taken = exports("Universal", raw["Universal"], (*universal.EXPORTS, *proofs), externals, closed)
@@ -254,15 +253,14 @@ def audit(run, data, tmp, cache, lean, supervision):
                 **resources(text, supervision), **semantics(raw, files, model, mutate))
 
 
-def run_phase(cache, lean, archive, name, inputs, tmp, roots, deadline, report):
+def run_phase(argv, archive, name, inputs, tmp, roots, deadline, report, check, step="K0.6"):
+    """Run one trial of argv in a fresh copy. check audits it and returns its results."""
     require(snapshot(ROOT) == inputs, "candidate changed before trial")
     archive.mkdir(mode=0o700)
     wrapper = archive / "wrapper.log"
-    argv = ["/usr/bin/time", "-l", "python3", "-I", "-B", "tools/k06.py", str(cache), str(lean)]
-    if name == "mutation":
-        argv.append("--illegal")
-    cmd = ["./dev", "trial", "K0.6", name, "--", *argv]
-    prefix = f"K0.6-{name}-"
+    argv = ["/usr/bin/time", "-l", "python3", "-I", "-B", *argv]
+    cmd = ["./dev", "trial", step, name, "--", *argv]
+    prefix = f"{step}-{name}-"
     evidence = ROOT / ".evidence"
     prior = set(evidence.glob(prefix + "*"))
     report.update(kind=name, argv=argv, candidate_sha256=candidate(inputs), supervision={})
@@ -275,8 +273,8 @@ def run_phase(cache, lean, archive, name, inputs, tmp, roots, deadline, report):
     report.update(run=run.name, wrapper_sha256=digest(wrapper))
     require(wrapper_log == f"Local trial only. Inspect {run}\nProcess exit {status}. "
             "Inspect the semantic outcome separately.\n", "unexpected wrapper outcome")
-    data = record(run, name, argv, inputs, status)
-    report.update(audit(run, data, tmp, cache, lean, report["supervision"]))
+    data = record(run, name, argv, inputs, status, step)
+    report.update(check(run, data, tmp, report["supervision"]))
     require(snapshot(ROOT) == inputs, "candidate changed during trial")
     print(f"{run.name} exit {status}, {report['case']}, {report['combined_closed']} universal reports closed, "
           f"{report['supervision']['outer_seconds']:.1f}s", flush=True)
@@ -286,7 +284,7 @@ def changes(before, after):
     return {name for name in before.keys() | after.keys() if before.get(name) != after.get(name)}
 
 
-def compare(trials):
+def compare(trials, changed=CHANGED, output="Trap", driver=driver):
     baseline = trials["proof"]
     require(len({t["workdir"] for t in trials.values()}) == len(trials), "reused trial copy")
     for name in ("mutation", "restore"):
@@ -303,13 +301,13 @@ def compare(trials):
             require(not altered, f"restore changed {sorted(altered)}")
             require(not transcripts, f"restore changed transcripts {sorted(transcripts)}")
         else:
-            require(altered == CHANGED, f"unexpected mutation: {sorted(altered ^ CHANGED)}")
+            require(altered == changed, f"unexpected mutation: {sorted(altered ^ changed)}")
             require(changes(baseline["artifacts"], actual["artifacts"]) == baseline["artifacts"].keys(),
                     "unexpected image artifacts")
             for key in ("direct_reports", "exported_arguments"):
                 required = {k: v for k, v in baseline[key].items() if k not in driver.OBLIGATIONS}
                 require(actual[key] == required, "mutation changed " + key)
-            require(transcripts == {"Trap", "Universal", *driver.CONTROLS},
+            require(transcripts == {output, "Universal", *driver.CONTROLS},
                     f"unexpected mutation transcripts: {sorted(transcripts)}")
 
 
@@ -336,7 +334,9 @@ def sequence(cache, lean, run, names, summary):
             if name == "mutation":
                 change = time.monotonic()
                 deadline = change + 3600
-            run_phase(cache, lean, run / name, name, inputs, tmp, roots, deadline, result)
+            argv = ["tools/k06.py", str(cache), str(lean), *["--illegal"] * (name == "mutation")]
+            run_phase(argv, run / name, name, inputs, tmp, roots, deadline, result,
+                      lambda run, data, tmp, supervision: audit(run, data, tmp, cache, lean, supervision))
             save(run / (name + ".json"), result)
         if names == PHASES:
             elapsed = time.monotonic() - change
