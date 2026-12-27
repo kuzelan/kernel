@@ -67,7 +67,7 @@ CHANGED = {"proof/k07/trip.s", "build/k07/Files.v", "build/k07/Files.vo", "build
            "build/universal/Universal.v", "build/universal/Universal.vo", "build/universal/UniversalCheck.vo",
            "build/universal/UniversalRequired.vo", *COMPARISON,
            "build/k07/Resumed.vo", "build/universal/UniversalResumed.vo"}
-MODULES = (*driver.PRIOR_MODULES, *universal.MODULES, "Resumed", "Observed")
+MODULES = (*universal.PRIOR, *universal.MODULES, "Resumed", "Observed")
 EARLIER = ("user_mode_required", *k06.OBLIGATIONS)
 COMPARED = (*driver.COMPARED, "recorded_holds", "no_difference", "no_trace_difference")
 
@@ -166,9 +166,10 @@ def audit(run, data, tmp, supervision, cache, lean, qemu, control):
     case = image.pop("case")
     require(case == ("repeat" if control == "repeat" else "advance"), f"linked instruction is {case}")
     model = (cache / pins.CHECKED / "rv64d.v").read_bytes()
-    linked, traces = k05_image.linked_from_log(raw["image"]), None
+    linked, traces, recorded = k05_image.linked_from_log(raw["image"]), None, None
     if "observe" in raw:
         runs = k08_observe.audit_log(raw["observe"], qemu, image)
+        recorded = sha(k08_observe.traces_source(runs).encode())
         if control == "exchange":
             runs = {name: k08_observe.exchange(run) for name, run in runs.items()}
         traces = k08_observe.traces_source(runs)
@@ -182,7 +183,7 @@ def audit(run, data, tmp, supervision, cache, lean, qemu, control):
     require(ids["build/k07/Files.v"] == image["Files.v"], "compiled input differs from Lean extraction")
     return dict(run=run.name, child_status=data["exit_code"], workdir=str(work), argv=data["argv"], case=case,
                 record_sha256=digest(run / "trial.json"), transcript_sha256=data["log_sha256"],
-                packet_sha256=digest(run / "packet.md"), harness_seconds=data["finished"]-data["started"],
+                packet_sha256=digest(run / "packet.md"), recorded=recorded, harness_seconds=data["finished"]-data["started"],
                 stages=metadata, artifacts=image, identities=ids, supervision=supervision,
                 **resources(text, supervision), **semantics(raw, files, model, control))
 
@@ -198,6 +199,7 @@ def compare_all(trials):
             "reused trial copy")
     for key in ("candidate_sha256", "case", "artifacts", "observations"):
         require(control[key] == clean[key], "exchange changed " + key)
+    require(control["recorded"] == clean["recorded"], "exchange changed the recording")
     altered = changes(clean["identities"], control["identities"])
     skipped = {f"build/universal/{name}.v{o}" for name in driver.UNIVERSAL for o in ("", "o")}
     require(altered == {"build/k08/Traces.v", "build/k08/Traces.vo", "build/k08/Observed.vo", *skipped},
@@ -218,7 +220,7 @@ def sequence(cache, lean, qemu, run, names, summary):
     with tempfile.TemporaryDirectory(prefix="k07-verify-") as tmp_name:
         tmp = Path(tmp_name).resolve()
         require(ROOT not in tmp.parents, "select a TMPDIR outside the checkout")
-        roots = storage_roots([cache.parent, lean.parent.parent, run.parent, tmp])
+        roots = storage_roots([cache.parent, lean.parent.parent, qemu.parent.parent, run.parent, tmp])
         summary["storage_roots"] = list(map(str, roots))
         disk_usage(roots)
         pin_log = auxiliary(run, "pins", [sys.executable, "-I", "-B", "tools/k03_pins.py", str(cache)], tmp, summary)

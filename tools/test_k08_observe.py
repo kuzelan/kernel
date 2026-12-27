@@ -42,7 +42,7 @@ class Stub:
         self.start = {CSR + csr: value for csr, value in START_ONLY.values()}
         self.changes = changes
         described = "".join(f'<reg name="{name}" bitsize="64" regnum="{CSR + csr}" type="int"/>'
-                            for name, csr in CSRS.items())
+                            for name, csr in (CSRS | {n: csr for n, (csr, _) in START_ONLY.items()}).items())
         self.features = {"target.xml": '<xi:include href="virtual.xml"/><xi:include href="csr.xml"/>',
                          "virtual.xml": '<reg name="priv" bitsize="64"/>', "csr.xml": described}
         self.memory = bytearray(8192)
@@ -110,9 +110,10 @@ class Sessions(unittest.TestCase):
             (f"m{base + 7168:x},400", "00", "memory reply"),
         ):
             self.rejected(reason, Stub(base, **{name: reply}))
-        stub = Stub(base)
-        stub.features["csr.xml"] = stub.features["csr.xml"].replace(f'regnum="{CSR + 0x341}"', 'regnum="1"')
-        self.rejected("number of mepc", stub)
+        for name, csr in (("mepc", 0x341), ("marchid", 0xf12)):
+            stub = Stub(base)
+            stub.features["csr.xml"] = stub.features["csr.xml"].replace(f'regnum="{CSR + csr}"', 'regnum="1"')
+            self.rejected(f"number of {name}", stub)
         stub = Stub(base)
         stub.rows = [stub.rows[0]] * 600  # the setup program never arrives
         self.rejected("setup did not reach the image", stub)
@@ -124,6 +125,9 @@ class Sessions(unittest.TestCase):
                    for i, (a, b) in enumerate(zip(row, new, strict=True)) if a != b]
         self.assertEqual(changed, [(2, 0, 0x80001004, 0x80000004), (3, 0, 0x80000004, 0x80001004)])
         self.assertEqual({key for key in run if run[key] != other[key]}, {"trace"})
+        run["trace"][2][0] = run["trace"][3][0]
+        with self.assertRaisesRegex(ValueError, "nothing to exchange"):
+            observer.exchange(run)
 
 
 class Transcripts(unittest.TestCase):

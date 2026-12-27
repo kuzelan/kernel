@@ -16,9 +16,7 @@ import k03
 from k03_pins import SWITCH
 from k03_verify import require, sha
 import k05
-import k05_externs
 import k06
-import k06_externs
 import k06_image
 import k07_externs as universal
 import k08_observe
@@ -28,9 +26,8 @@ COMPARISON = Path("build/k08")
 ASSEMBLY = Path("proof/k07/trip.s")
 ADVANCE, REPEAT = "    addi x10, x10, 4\n", "    addi x10, x10, 0\n"
 PRIOR = "3e50191844ede0ef17cc5b1db6478ba7a3db0f9603909c06ba893b564d17e8c1"
-PRIOR_MODULES = (*k05_externs.MODULES, *k06_externs.MODULES, "Required")
 UNIVERSAL = ("Universal", "UniversalCheck", "UniversalRequired", "UniversalResumed")
-STAGES = ("image", "observe", *PRIOR_MODULES, *universal.MODULES, "Traces", "Resumed", "Observed", *UNIVERSAL)
+STAGES = ("image", "observe", *universal.PRIOR, *universal.MODULES, "Traces", "Resumed", "Observed", *UNIVERSAL)
 # Each control, with the obligations it must break and the stages it leaves out.
 CONTROLS = {"repeat": ("Resumed", "UniversalResumed"), "exchange": ("Observed",)}
 OMITTED = {"repeat": ("observe", "Traces", "Observed"), "exchange": UNIVERSAL}

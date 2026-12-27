@@ -463,6 +463,7 @@ class Trials(unittest.TestCase):
             ("exchange", {"workdir": trials["proof"]["workdir"]}, "reused trial copy"),
             ("exchange", {"artifacts": trials["repeat"]["artifacts"]}, "exchange changed artifacts"),
             ("exchange", {"direct_reports": {}}, "exchange changed direct_reports"),
+            ("exchange", {"recorded": "0" * 64}, "exchange changed the recording"),
         ):
             self.rejected(reason, verifier.compare_all, trials | {phase: trials[phase] | change})
         verifier.compare_all(trials)

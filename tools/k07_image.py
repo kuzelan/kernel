@@ -1,22 +1,17 @@
 """K0.7 trial images and transcript audit. Run LEAN ZIG in a fresh trial copy."""
 
-import argparse
-import contextlib
-import io
 import json
 from pathlib import Path
-import platform
 import re
-import resource
 import struct
 import sys
-import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import k04
 import k05_image as k05
 from k05_image import check_binding, linked_from_log, require, sha
+import k06_image
 
 FILES = Path("build/k07/Files.v")
 # One object, linked twice. Each file name with its base and its Rocq prefix.
@@ -193,32 +188,5 @@ def audit_log(log, lean, zig):
             "Checked.lean": sha(source), "Files.v": sha(linked)}
 
 
-def main():
-    start = time.monotonic()
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("lean", type=Path)
-    parser.add_argument("zig", type=Path)
-    args = parser.parse_args()
-    require(Path.cwd() == ROOT and not Path(".git").exists() and FILES.parent.is_dir()
-            and not k04.OUT.exists() and not FILES.exists(), "expected fresh K0.7 trial")
-    require((platform.system(), platform.machine(), sys.version_info[:3]) ==
-            ("Darwin", "arm64", (3, 15, 2)), "expected ARM64 macOS and Python 3.15.2")
-    k04.pin(Path(sys.executable), k05.PYTHON)
-    k04.pin(args.lean, k04.LEAN)
-    k04.pin(args.zig, k04.ZIG)
-    for name, pin in k05.PINS.items():
-        k04.pin(ROOT / name, pin)
-    log = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(log):
-            build(args.lean, args.zig, start + 1800)
-        audit_log(log.getvalue(), args.lean, args.zig)
-    finally:
-        print(log.getvalue(), end="")
-    for target in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN):
-        require(0 < resource.getrusage(target).ru_maxrss <= 8 * 2**30, "image RSS")
-    require(time.monotonic() - start <= 1800, "image timeout")
-
-
 if __name__ == "__main__":
-    main()
+    k06_image.main("K0.7", FILES, build, audit_log)

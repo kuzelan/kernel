@@ -83,7 +83,7 @@ def session(ask, base):
         require(ask(setting) == "OK", f"refused {setting}")
     included = re.findall(r'href="([\w.-]+)"', feature("target.xml"))
     described = "".join(feature(name) for name in included)
-    for name, csr in CSRS.items():
+    for name, csr in (CSRS | {name: csr for name, (csr, _) in START_ONLY.items()}).items():
         require(re.search(rf'<reg name="{name}" [^>]*regnum="{CSR + csr}"', described), f"number of {name}")
     require(described.count('name="priv"') == 1, "privilege register")
 
@@ -109,6 +109,7 @@ def session(ask, base):
 def exchange(run):
     """The control. Swap the PC before the trap and the PC at trap entry, and nothing else."""
     trace = [list(row) for row in run["trace"]]
+    require(trace[2][0] != trace[3][0], "nothing to exchange")
     trace[2][0], trace[3][0] = trace[3][0], trace[2][0]
     return run | {"trace": trace}
 
