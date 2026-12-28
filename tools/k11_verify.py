@@ -1,4 +1,4 @@
-"""The audit of K0.11's trials. From the checkout root: python3 -I -B tools/k11_verify.py CACHE LEAN [--phase NAME]."""
+"""The audit of K0.11's trials. tools/k12_verify.py runs the checkpoint."""
 
 from pathlib import Path
 import re
@@ -7,10 +7,8 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dev import digest, require
 from k03_verify import sha, single
-import k05_verify
 from k05_verify import resources
 from k06_verify import stages
-import k07_verify
 import k11 as driver
 
 FROZEN = {"docs/k11-spec.md": "1e43d6245735c3eb717fdc4d3fcec5aba0dca4451a45810cda5bb1abbf0ca070"}
@@ -22,11 +20,6 @@ PINS = {
     "proof/k11/Facts.lean": "cdf0ea3d783f1241ddf4d6969398f0605b939f6b7f60cff9b33f802174cd98e6",
 }
 REQUIRED = {"tools/k11.py", "tools/k11_verify.py", "tools/test_k11_verify.py", "evidence/K0.11.md", *PINS}
-NAME, TOOLS, TRIALS = "k11", ("cache", "lean"), {"K0.11": "tools/k11.py"}
-TESTS = ("k11_verify",)
-MATCHED = "Definitions with their instances, the control and the restored replay matched."
-PHASES = {"proof": ("K0.11", "proof", None), "match": ("K0.11", "mutation", "match"),
-          "restore": ("K0.11", "restore", None)}
 # Every theorem of K0.11 with the axioms of Lean that it uses.
 AXIOMS = {
     "": """
@@ -52,12 +45,6 @@ AXIOMS = {
         Example.fault_fails Example.starts Example.slow_fails Example.stuck_fails Example.frozen_fails
         Example.picky_fails""",
 }
-
-
-def preflight(cache, lean):
-    inputs = k05_verify.preflight(cache, lean)
-    check_inputs(inputs)
-    return inputs
 
 
 def check_inputs(inputs):
@@ -115,10 +102,3 @@ def compare_all(trials):
     require(restore["identities"] == clean["identities"] and restore["axioms"] == clean["axioms"]
             and restore["stages"][0]["sha256"] == clean["stages"][0]["sha256"], "restore differs from the clean trial")
     require(control["identities"] != clean["identities"], "the control changed nothing")
-
-
-if __name__ == "__main__":
-    try:
-        k07_verify.main(sys.modules[__name__])
-    except (Exception, KeyboardInterrupt) as exc:
-        sys.exit(f"K0.11 verification failed: {exc}")

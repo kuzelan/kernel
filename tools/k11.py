@@ -1,4 +1,4 @@
-"""Check K0.11 inside a disposable ./dev copy. Use k11_verify.py for audit."""
+"""Check K0.11 inside a disposable ./dev copy. Use k12_verify.py for audit."""
 
 import argparse
 from pathlib import Path

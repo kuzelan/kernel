@@ -85,7 +85,7 @@ class Comparison(unittest.TestCase):
     def test_trials(self):
         trial = dict(candidate_sha256="c", packet_sha256="p", earlier="e", axioms={"a": ""},
                      identities={"Checked": "1"}, stages=[{"sha256": "o"}])
-        trials = {name: deepcopy(trial) | {"workdir": name} for name in verifier.PHASES}
+        trials = {name: deepcopy(trial) | {"workdir": name} for name in ("proof", "match", "restore")}
         trials["match"].update(identities={"Checked": "2"}, axioms={})
         verifier.compare_all(trials)
         for name, change in [("restore", {"workdir": "proof"}), ("restore", {"candidate_sha256": "d"}),

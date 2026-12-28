@@ -30,7 +30,7 @@ The accepted [K0.1 proof](../evidence/K0.1.md) uses Lean to check the finite U-m
 
 For machine proofs, evaluate the [RISC-V Sail model](https://github.com/riscv/sail-riscv) and its Rocq generation path first. Pin the model sources, configuration, generator, prover, axiom report, compiler, linker and simulator. Measure proof replay cost.
 
-The [K0 route decision](steps/00-foundation.md#route-decision) remains open. K0.7 must measure relocation proof effort. K0.9 must cover an actual PMP denial and K0.10 must cover pending timer delivery at every instruction boundary. K0.12 requires confinement and paired observations for an entire symbolic instruction class, compliance with all predeclared limits and a recorded decision to proceed.
+The [K0 route decision](steps/00-foundation.md#route-decision) is the merge of [K0.12](../evidence/K0.12.md#decision-on-the-route), which proposes to proceed with direct instruction proofs. That record has the measurements, the limits and the known weaknesses of the route. The decision covers only this route. K4.2 must still qualify the timed model.
 
 * Prefer direct machine proofs for entry, traps, PMP and context switching. Use exact instruction bytes and relocation results. For a source proof, add a checked bridge to the linked bytes before accepting an executable claim. Assembly, ABI conventions, linker output and startup all need coverage.
 * A smaller instruction model is acceptable only with a checked correspondence to the selected semantics over every reachable case. Proving the trusted program uses a subset still leaves the full enabled U-mode instruction set to confine. If a translation tool or external oracle is trusted, expose it and justify its exact role.

@@ -246,17 +246,15 @@ def sequence(verifier, tools, run, names, summary):
             save(run / (name + ".json"), result)
         if names == tuple(verifier.PHASES):
             elapsed = time.monotonic() - change
-            require(elapsed < 3600, "mutation through restore wall limit")
             summary["change_through_restore_seconds"] = elapsed
+            require(elapsed < 3600, "mutation through restore wall limit")
             verifier.compare_all(summary["trials"])
             harness = auxiliary(run, "check", ["./dev", "check"], tmp, summary)
             require(all(f"test_{module}." in harness for module in verifier.TESTS)
                     and harness.endswith("\nOK\n"), "missing regression tests")
-            steps = list(verifier.TRIALS)
-            impact = auxiliary(run, "impact", ["./dev", "impact", steps[0]], tmp, summary)
-            require(impact.startswith("".join(step + ", " for step in steps)) and "K7.11" in impact,
-                    "incomplete roadmap impact")
-            for step in steps:
+            for step in verifier.TRIALS:
+                impact = auxiliary(run, f"impact-{step}", ["./dev", "impact", step], tmp, summary)
+                require(impact.startswith(step + ", ") and "K7.11" in impact, "incomplete roadmap impact")
                 metrics = auxiliary(run, f"metrics-{step}", ["./dev", "metrics", step], tmp, summary)
                 for kind in {kind for owner, kind, _ in verifier.PHASES.values() if owner == step}:
                     outcome = "nonzero" if kind == "mutation" else "zero"
