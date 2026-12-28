@@ -235,28 +235,28 @@ def sequence(verifier, tools, run, names, summary):
                 "5a5d58f9ab0cbe148ee8b770747c26470f98d03db288199ddfddf97a952281ca\n",
                 "unexpected installed pin inventory")
         change = None
-        for name in names:
-            step, kind, control = verifier.PHASES[name]
-            summary["trials"][name] = result = {}
-            if control and change is None:
-                change = time.monotonic()
-            argv = [verifier.TRIALS[step], *map(str, tools), *(["--control", control] if control else [])]
-            run_phase(argv, run / name, kind, inputs, tmp, roots, float("inf") if change is None else change + 3600,
-                      result, lambda *trial: verifier.audit(*trial, *tools, control), step)
-            save(run / (name + ".json"), result)
+        try:
+            for name in names:
+                step, kind, control = verifier.PHASES[name]
+                summary["trials"][name] = result = {}
+                if control and change is None:
+                    change = time.monotonic()
+                argv = [verifier.TRIALS[step], *map(str, tools), *(["--control", control] if control else [])]
+                run_phase(argv, run / name, kind, inputs, tmp, roots, float("inf") if change is None else change + 3600,
+                          result, lambda *trial: verifier.audit(*trial, *tools, control), step)
+                save(run / (name + ".json"), result)
+        finally:  # A trial that reaches the limit raises here.
+            if change is not None and len(names) > 1:
+                summary["change_through_restore_seconds"] = elapsed = time.monotonic() - change
         if names == tuple(verifier.PHASES):
-            elapsed = time.monotonic() - change
             require(elapsed < 3600, "mutation through restore wall limit")
-            summary["change_through_restore_seconds"] = elapsed
             verifier.compare_all(summary["trials"])
             harness = auxiliary(run, "check", ["./dev", "check"], tmp, summary)
             require(all(f"test_{module}." in harness for module in verifier.TESTS)
                     and harness.endswith("\nOK\n"), "missing regression tests")
-            steps = list(verifier.TRIALS)
-            impact = auxiliary(run, "impact", ["./dev", "impact", steps[0]], tmp, summary)
-            require(impact.startswith("".join(step + ", " for step in steps)) and "K7.11" in impact,
-                    "incomplete roadmap impact")
-            for step in steps:
+            for step in verifier.TRIALS:
+                impact = auxiliary(run, f"impact-{step}", ["./dev", "impact", step], tmp, summary)
+                require(impact.startswith(step + ", ") and "K7.11" in impact, "incomplete roadmap impact")
                 metrics = auxiliary(run, f"metrics-{step}", ["./dev", "metrics", step], tmp, summary)
                 for kind in {kind for owner, kind, _ in verifier.PHASES.values() if owner == step}:
                     outcome = "nonzero" if kind == "mutation" else "zero"
@@ -284,8 +284,8 @@ def main(verifier):
     summary = dict(schema=f"{verifier.NAME}-checkpoint-verification-v1", status="incomplete", trial_kinds=names)
     if not args.phase:
         summary["obligations"] = {"witness": "proof", "proof": "proof", "restore": "restore", "replay": "restore",
-                                  **{f"{step} control {name}": name
-                                     for name, (step, _, control) in verifier.PHASES.items() if control}}
+                                  **{f"{step} control {name}" if control else f"{step} {kind}": name
+                                     for name, (step, kind, control) in verifier.PHASES.items()}}
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, k03.interrupted)
     try:
