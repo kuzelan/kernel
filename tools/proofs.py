@@ -10,7 +10,6 @@ import io
 import json
 from pathlib import Path
 import re
-import shutil
 import signal
 import subprocess
 import sys
@@ -30,7 +29,9 @@ import k12_verify
 
 STUCK = 2 * 60 * 60  # seconds for one file
 # The assumption reports are compared by name, so an axiom with the name of a model function would pass.
-UNPROVED = re.compile(r"\b(Axioms?|Parameters?|Conjectures?|Admitted|bypass_check|Checking)\b")
+# Rocq itself refuses a Variable or Hypothesis outside a section, unless a file switches off that warning.
+UNPROVED = re.compile(r"\b(Axioms?|Parameters?|Conjectures?|Declare Instance|Admitted|bypass_check|Unset \w+ Checking|"
+                      r"outside-section)\b")
 
 
 def stuck(signum, frame):
@@ -77,10 +78,7 @@ def keep(entry, data, output):
         (partial / "proof.vo").write_bytes(data)
         (partial / "output.log").write_text(output)
         (partial / "record.json").write_text(json.dumps([entry.name, sha(data), sha(output.encode())]))
-        try:
-            partial.rename(entry)
-        except OSError:  # Another run stored it in the meantime.
-            shutil.rmtree(partial)
+        partial.rename(entry)
     require(load(entry) == (data, output), f"compiled again with another result: {entry}")
 
 
@@ -171,7 +169,7 @@ def main():
     signal.signal(signal.SIGTERM, k03.interrupted)
     k03.BUILD.mkdir()
     trial = k03.Trial(args.cache)
-    trial.roots.append(args.store)
+    trial.roots.append(args.store.resolve())
     return replay(k12_verify.step(args.control), *paths, args.control, trial, args.fresh)
 
 

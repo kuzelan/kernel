@@ -132,16 +132,6 @@ class Store(unittest.TestCase):
             self.build()
         self.assertEqual(self.build()[1], list(FILES))
 
-    def test_two_runs_can_store_the_same_proof(self):
-        def rename(partial, entry):
-            shutil.copytree(partial, entry)  # the other run was faster
-            raise FileExistsError
-
-        with mock.patch.object(Path, "rename", rename):
-            self.assertEqual(self.build()[1], list(FILES))
-        self.assertEqual(len(list(self.store.iterdir())), len(FILES))
-        self.assertEqual(self.build()[1], [])
-
     def test_the_tools_digest_covers_every_pin(self):
         os.chdir(self.root)
 
@@ -154,10 +144,11 @@ class Store(unittest.TestCase):
         self.assertNotEqual(digest("aa rocq", "bb model"), digest("aa rocq", "cc model"))
 
     def test_own_assumptions_are_refused(self):
-        for line in ("Axiom plat_term_write : False.", "Admitted.", "#[bypass_check(guard)]", "Unset Guard Checking."):
+        for line in ("Axiom plat_term_write : False.", "Admitted.", "#[bypass_check(guard)]", "Unset Guard Checking.",
+                     'Set Warnings "-declaration-outside-section".'):
             with self.assertRaisesRegex(ValueError, "assumes something"):
                 self.build({"A": line})
-        self.build({"A": "Print Assumptions one."})
+        self.build({"A": "(* Checking *) Print Assumptions one."})
 
     def test_an_unknown_import_is_refused(self):
         with self.assertRaisesRegex(ValueError, "unresolved imports"):

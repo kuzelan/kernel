@@ -37,7 +37,7 @@ class Coverage(unittest.TestCase):
 
     def test_counts_follow_the_repository(self):
         def accepted():
-            return int(re.search(r'accepted \| (\d+) of 90 \|', self.table())[1])
+            return int(re.search(rf'accepted \| (\d+) of {len(self.steps)} \|', self.table())[1])
 
         before = accepted()
         self.assertIn('| 7 of 61, the loads |', self.table())
@@ -47,18 +47,15 @@ class Coverage(unittest.TestCase):
         self.assertEqual(accepted(), before - 1)
         self.assertIn('| 0 of 60, the loads |', self.table())
 
-    def test_criteria_wait_for_the_final_review(self):
-        for key, count in (('K7.3', 0), (dev.FINAL, 5)):
-            (self.root / f'evidence/{key}.md').write_text('Finished.\n', encoding='utf-8')
-            self.assertIn(f'| M5 criteria | {count} of 5 |', self.table())
-
-    def test_kernel_code_needs_a_count(self):
-        record = self.root / 'evidence/K1.8.md'
-        record.write_text('**Status: Provisional.**', encoding='utf-8')
-        self.assertIn('no kernel code yet', self.table())
-        record.write_text('Finished.\n', encoding='utf-8')
-        with self.assertRaisesRegex(ValueError, 'linked kernel routine'):
-            self.table()
+    def test_kernel_code_and_criteria_need_a_count(self):
+        for key in ('K1.8', dev.FINAL):
+            record = self.root / f'evidence/{key}.md'
+            record.write_text('**Status: Provisional.**', encoding='utf-8')
+            self.assertIn('no kernel code yet', self.table())
+            record.write_text('Finished.\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, f'{key} is finished'):
+                self.table()
+            record.unlink()
 
     def test_closed_target_check_needs_a_count(self):
         self.assertIn('| 0 of 16 |', self.table())

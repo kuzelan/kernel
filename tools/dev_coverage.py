@@ -27,14 +27,14 @@ def table(root, steps, gates, final):
             if path.is_file() and not UNFINISHED.search(path.read_text(encoding='utf-8'))}
     loads, others = instructions(root)
     proved = loads if 'K0.12' in done else 0
-    if 'K1.8' in done:
-        raise ValueError('there is a linked kernel routine, so dev_coverage.py has to count its instructions')
+    for key, missing in (('K1.8', 'the instructions of the linked kernel'), (final, 'the accepted M5 criteria')):
+        if key in done:
+            raise ValueError(f'{key} is finished, so dev_coverage.py has to count {missing}')
     rows = [('Roadmap steps accepted', f'{len(done)} of {len(steps)}'),
             ('Enabled instructions proved for any operands', f'{proved} of {loads + others}, the loads'),
             ('Kernel code covered by a theorem', 'none, there is no kernel code yet'),
             ('Checks on the target machine', f'0 of {target_checks(root)}'),
-            # The final review decides all of them together.
-            ('M5 criteria', f'{len(gates) * (final in done)} of {len(gates)}')]
+            ('M5 criteria', f'0 of {len(gates)}')]  # open until the final review
     return '| Measure | Covered |\n| --- | --- |\n' + ''.join(f'| {name} | {value} |\n' for name, value in rows)
 
 

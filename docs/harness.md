@@ -22,7 +22,7 @@ Run `./dev` from the repository root with a POSIX shell, Git and Python 3.10 or 
 | `packet ID [--role ROLE [--brief]]` | Print the step, prerequisites and control. The brief role packet includes the trial input digest | Check the applicable evidence record for each prerequisite |
 | `impact ID` | Print the step and all its transitive dependants in document order | Include other affected work if the graph is incomplete. Reassess all steps when the common contract or tooling changes |
 | `matrix` | List M5 gates, their prerequisite closure and the whole K7.11 release closure | The order includes workflow dependencies. Review the actual theorem dependency graph separately |
-| `coverage` | Print the coverage table for `README.md` | Counts merged records and proved instructions. `check` fails if the README has another table |
+| `coverage` | Print the coverage table for `README.md` | Counts finished records and proved instructions. A branch shows the counts after its merge. `check` fails if the README has another table |
 | `trial ID KIND -- COMMAND ...` | Run one explicitly chosen command in a temporary copy and capture a local record | The kind labels the intended check. Inspect the actual output |
 | `verify K0.1` | Replay the finite user-mode memory model and its three negative controls with Lean | A match cannot approve a result. For K0.3 use the [pinned verifier](k03-tools.md#replay-the-candidate) |
 | `compare ID PATH --sha256 HEX` | Compare the current trial inputs to a pinned trial or K0.3 summary | Advisory. Review the actual changes and the prior evidence |
@@ -71,9 +71,9 @@ mkdir -p "$store"
 ./dev trial K0.12 mutation -- python3 -I -B tools/proofs.py "$cache" "$lean" "$store" --control width
 ```
 
-* **Every run** links the images again, prints the output of every proof and audits its assumption report and examples, also for loaded proofs. It refuses a proof file that contains an axiom, an unfinished proof or a switched-off check. The last two lines say how many proofs were loaded and which were compiled. Give them in the PR for each trial.
+* **Every run** links the images again, prints the output of every proof and audits its assumption report and examples, also for loaded proofs. It refuses a proof file with a word such as `Axiom` or `Admitted`, because the audit compares only the names of assumptions. The last two lines say how many proofs were loaded and which were compiled. Give them in the PR for each trial.
 * **A control** compiles only what its change reaches. Compare the names with those you expect. Its restoration has to print the same `proof` lines, with the key and object of each proof, as the clean run before it. Success alone is not enough, because the store may hold several good versions.
-* **Keep two stores.** Use `draft` during development. Only the independent full run uses `accepted`, so it compiles everything that no earlier full run has compiled.
+* **Keep two stores.** Use `draft` during development. Only the independent full run uses `accepted`, so it compiles everything that no earlier full run has compiled. Start one run at a time on a store. A second one may stop with an error.
 * **`--fresh`** compiles every proof and requires the stored results again. Use it at the end of a stage.
 * **This is one part of the full run.** The checkpoint's verifier adds the pins of accepted files, the audit of each trial record, the comparisons between trials and with earlier runs, the Lean proofs, any comparison with QEMU, the other controls and `./dev check`. See [`tools/k12_verify.py`](../tools/k12_verify.py), which also has the universal recheck.
 
