@@ -41,6 +41,8 @@ The maintainer assesses the PR, its [independent review and full run](harness.md
 
 An AI reviewer qualifies for independent technical review only in a fresh session that did not author the candidate. It must receive the requirements and complete inputs, independently challenge the claim, perform the required clean replay and record its checks and limitations. Reading a summary or relying on the author’s logs cannot establish reproduction. Repeating commands alone cannot establish that the specification is adequate.
 
+**Do not guard against deliberate tampering during a run.** Trust the person who runs the checks and their machine. Someone who can swap a file during a run can also edit the harness or its log, so no check here stops them. A finding that needs deliberate file changes during a run is out of scope, unless an ordinary mistake such as a stale file or another tool version could give the same false pass. The candidate itself, the author’s logs, hidden axioms and unfinished proofs still need checking. The rule does not cover the product. Clients stay hostile, and the [launch path](contract.md#entry-and-rejection) must still refuse an unapproved image.
+
 ## Unresolved issues
 
 If authorisation is missing, leave the external action pending and work locally. If a proof fails, reduce the counterexample before adding features. If a tool is unavailable, record the exact gap. Test disputed claims against the same requirement and refer the evidence to the maintainer for resolution. A deadline cannot justify weakening a theorem.
