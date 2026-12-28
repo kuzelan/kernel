@@ -17,7 +17,7 @@ import k10_externs
 import k12 as driver
 import k12_externs as universal
 
-FROZEN = {**k11_verify.FROZEN, "docs/k12-spec.md": "6b492f67f43821a3f8e965c4930c87fb15a505591f0f0b656cd1f8bda9426ca3"}
+FROZEN = {**k11_verify.FROZEN, "docs/k12-spec.md": "56d2765240e3c0796f29f4bc55451c5705904300007832fa33fc8eb0eca13e18"}
 # K0.10's and K0.11's own check_inputs fix their proofs and specifications, and through K0.9's all earlier ones.
 PINS = {
     **FROZEN,
