@@ -60,7 +60,7 @@ A checkpoint is one to three steps that are verified, reviewed and merged togeth
 
 ### Reuse compiled proofs
 
-[`tools/proofs.py`](../tools/proofs.py) checks the machine proofs of K0.5 to K0.12 and keeps each compiled proof in a store. It loads a proof when its source, its imports, the model, the flags and the tools all have the digests they had when it was compiled. Otherwise it compiles it. A step that adds machine proofs adds them to this command.
+[`tools/proofs.py`](../tools/proofs.py) checks the machine proofs of K0.5 to K0.12 and the [shared definitions](k11-rocq.md) in front of them, and keeps each compiled proof in a store. It loads a proof when its source, its imports, the model, the flags and the tools all have the digests they had when it was compiled. Otherwise it compiles it. A step that adds machine proofs adds them to this command.
 
 ```sh
 cache="$HOME/dev/kuzelan/kernel-k03-tools-v1/cache"

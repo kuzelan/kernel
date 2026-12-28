@@ -41,7 +41,7 @@ A and B may write their own Data. S may read Store and Grants. No role may acces
 
 ## Dependencies and measurements
 
-* **K0.1–K0.3.** Export the exact checker assumptions and count every manually supplied fact. Check the first instruction at its linked address. K0.11 depends on K0.2 and can proceed independently of the instruction proofs.
+* **K0.1–K0.3.** Export the exact checker assumptions and count every manually supplied fact. Check the first instruction at its linked address. K0.11 depends on K0.2 and can proceed independently of the instruction proofs. Its definitions were accepted in Lean and are now [in Rocq](../k11-rocq.md).
 * **K0.4–K0.6.** Compare the model’s trap and protection semantics with the selected target. Record unsupported configuration options and any required model changes.
 * **K0.7–K0.10.** Replay the round trip at a second legal base. Two placements test feasibility. K0.7 also requires a proof for one address-dependent instruction at every allowed base. Later machine proofs must cover every placement in the declared family.
 * **K0.12.** After K0.7, the QEMU decoder (K0.8) and protection denial (K0.9) can proceed independently. K0.10 follows K0.9. K0.12 requires both K0.8 and K0.10.
