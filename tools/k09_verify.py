@@ -1,8 +1,7 @@
-"""The K0.9 checkpoint verifier. From the checkout root: python3 -I -B tools/k09_verify.py CACHE LEAN [--phase NAME]."""
+"""The audit of K0.9's trials, which K0.10 shares. tools/k10_verify.py runs the checkpoint."""
 
 from functools import partial
 from pathlib import Path
-import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -17,7 +16,7 @@ import k05_verify
 from k05_verify import resources
 import k06
 import k06_verify
-from k06_verify import compare, direct, exports, identities, stages
+from k06_verify import direct, exports, identities, stages
 import k07
 import k07_externs
 import k07_verify
@@ -32,10 +31,11 @@ PINS = {
     "proof/k09/window.s": "1da7c654646181fd6c7e91c8cb5177823c45d1a4319d258581b7b029389b5d31",
     "proof/k09/window.ld": "d3ab6b0e955967ca0e477d6beee6c032f747c784d7e794b0c496f5c37a9e5c62",
     "proof/k09/high.ld": "636990f230ae0245b21cd3f618da518bd081c21bbeadec17d4b3db636e82a49a",
-    "proof/k09/Image.lean": "ba8948bab96b4ad311b83fd03d22065a9c90a001ffecd4feb22a8d332fa80554",
+    "proof/k09/Pages.lean": "cdd94d68a49e6f17c1f925bdf4ee34ecbccd7c971fb03bdb39b3ead9a0975fa1",
+    "proof/k09/Image.lean": "a3b7fd86957ff4b63ceb78e9ecba5e05d8773d97ad31ddb9aef3047cffcd6dee",
     "proof/k09/Loads.v": "ccaedac6f8c9a426a482ac51a3d9f80d3f43efe468a55f1dac11609bca788c15",
     "proof/k09/Access.v": "bfb2de87d47431deceede8ce863d6c8ef82ee27ecb117d3ce22278dcbd5931d9",
-    "proof/k09/Fault.v": "3a2c71d2e7e551a343d14a52eea5fa909d3b4bc8ad899fd2edc9169a124ad99f",
+    "proof/k09/Fault.v": "be04c86fd45b47516234c616aef6b7996b10191f3d1eccc90b35d15b68ef016b",
     "proof/k09/Program.v": "3e23a1dc2b4463ffd3cf4decca612a256e29ee75e2bac50eb93c32435bd8888c",
     "proof/k09/Window.v": "9fde6ee242c92e3cb1feda7953f92979c78fdc09842d1cf01d56a7c28f68d39a",
     "proof/k09/Denied.v": "1dbc2cff543206ec2c4513a0eb5fb405d9573f6ef0b9c249a121613e06c424be",
@@ -43,16 +43,7 @@ PINS = {
 }
 REQUIRED = {"tools/k09.py", "tools/k09_externs.py", "tools/k09_image.py", "tools/k09_verify.py",
             "tools/test_k09_image.py", "tools/test_k09_verify.py", "evidence/K0.9.md", *PINS}
-NAME, TOOLS, TRIALS = "k09", ("cache", "lean"), {"K0.9": "tools/k09.py"}
-TESTS = ("k09_verify", "k09_image")
-MATCHED = "Proof with witness, the control and the restored replay matched."
-# Each phase is one trial: the step it belongs to, its kind and the control it applies.
-PHASES = {"proof": ("K0.9", "proof", None), "permit": ("K0.9", "mutation", "permit"),
-          "restore": ("K0.9", "restore", None)}
-UNIVERSAL = {
-    False: "1a4a5c8248a17a71e1557df4077e09a5278419555936966858413070a014cec7",
-    True: "b75250ba00db571c87287bf4f3374ead17b309087d85ccc84327d916bc042d76",
-}
+UNIVERSAL_PERMIT = "21f1dc7aff43449f5ded896f988001d9aeb6a6e43c6940221e4c43202006d9aa"
 UNIVERSAL_DENIED = "2cc729ed1641b4bd4554ec9fef57c9917a848f417f4133348888d48034775792"
 # All that the changed permission may alter. The last two objects are absent.
 CHANGED = {"proof/k09/window.s", "build/k09/LoadFiles.v", "build/k09/LoadFiles.vo", "build/k09/Window.vo",
@@ -109,8 +100,8 @@ def exported(proofs, arguments):
 
 
 def generated(control):
-    """The pinned sources of the universal recheck."""
-    return {"Universal": UNIVERSAL[control == "permit"], "UniversalCheck": k05_verify.UNIVERSAL_CHECK,
+    """The pinned sources of the universal recheck. The checkpoint applies the control to K0.9 alone."""
+    return {"Universal": UNIVERSAL_PERMIT, "UniversalCheck": k05_verify.UNIVERSAL_CHECK,
             "UniversalRequired": k06_verify.UNIVERSAL_REQUIRED, "UniversalResumed": k07_verify.UNIVERSAL_RESUMED,
             "UniversalDenied": UNIVERSAL_DENIED}
 
@@ -136,7 +127,9 @@ def semantics(verifier, raw, sources, model, control):
     obligations = sum(driver.RESTATED.values(), ())
     proofs = [name for name in reports if name not in obligations]
     # One report covers a term that uses every lemma. The rest are the inhabitants.
-    require(re.findall(r"existT _ \(@(\w+)\)", sources["Universal"]) == proofs, "lemmas without a report")
+    uses = ";\n  ".join(f"existT _ (@{name})" for name in proofs)
+    require(f"\nDefinition every_proof : list {{T : Type & T}} := [\n  {uses}].\nPrint Assumptions every_proof.\n"
+            in sources["Universal"], "lemmas without a report")
     closed = 1 + len(externals)
     taken = exports("Universal", raw["Universal"], verifier.exported(proofs, arguments), externals, closed)
     for name, bound in driver.universal.bindings(externals).items():
@@ -186,16 +179,3 @@ def audit_step(verifier, run, data, tmp, supervision, cache, lean, control):
 
 
 audit = partial(audit_step, sys.modules[__name__])
-
-
-def compare_all(trials):
-    """The control against the clean trial and the restoration."""
-    compare({"proof": trials["proof"], "mutation": trials["permit"], "restore": trials["restore"]}, CHANGED,
-            ("Window", "Universal", *driver.CONTROLS["permit"]), driver.OBLIGATIONS)
-
-
-if __name__ == "__main__":
-    try:
-        k07_verify.main(sys.modules[__name__])
-    except (Exception, KeyboardInterrupt) as exc:
-        sys.exit(f"K0.9 verification failed: {exc}")

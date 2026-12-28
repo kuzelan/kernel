@@ -120,6 +120,7 @@ class Observations(unittest.TestCase):
             ("", "missing or unexpected witness"), (good + good, "missing or unexpected witness"),
             (transcript(edit=lambda runs: runs[:7] + runs[8:]), "missing or unexpected arrival"),
             (transcript(edit=lambda runs: [*runs[:7], runs[8], *runs[8:]]), "missing or unexpected arrival"),
+            (transcript(edit=lambda runs: [*runs[:7], [], *runs[7:]]), "missing or unexpected arrival"),
             (transcript(edit=lambda runs: [runs[0][:-24], *runs[1:]]), "arrival 0: witness length"),
             (transcript("drop"), "^base 0x80000000 arrival 0 call 16 "),
             (transcript("early"), "^base 0x80000000 arrival 0 call 18 "),

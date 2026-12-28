@@ -1,5 +1,6 @@
 """Build one K0.10 trial, with all of K0.9, inside a disposable ./dev copy. Use k10_verify.py for audit."""
 
+import json
 from pathlib import Path
 import re
 import sys
@@ -126,10 +127,10 @@ def predictions(control, b, pending, arrival):
 
 def observations(output, control):
     """Read the Rocq evaluation: every arrival at the first base with mip 0 and at the second with 0x80."""
-    evaluations = re.findall(r"^     = \[(\[[\d;\s\[\]]+\])\]\s*\n     : list \(list Z\)$", output, re.M)
+    evaluations = re.findall(r"^     = (\[\[[\d;\s\[\]]+\]\])\s*\n     : list \(list Z\)$", output, re.M)
     require(len(evaluations) == len(re.findall(r"^     = ", output, re.M)) == 1, "missing or unexpected witness")
     runs = [(b, pending, k) for b, pending in ((0x80000000, 0), (0x87dfe000, 128)) for k in ARRIVALS]
-    printed = [[int(value) for value in row.split(";")] for row in re.findall(r"\[([^\[\]]+)\]", evaluations[0])]
+    printed = json.loads(evaluations[0].replace(";", ","))
     require([tuple(values[:3]) for values in printed] == runs, "missing or unexpected arrival")
     results, width = [], len(FIELDS)
     for (b, pending, k), values in zip(runs, printed, strict=True):

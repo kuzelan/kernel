@@ -27,7 +27,7 @@ TIMER = k07_image.Pair(
      "high": {"normal": "6f0628fe4ace3df95e6a85e44b0245f61229b208ffc327f3f7c46193d6fb6061",
               "drop": "c045e8067210516db6031e4e68fe5d8f72f0f66b146ea51ec18fe24a7ba01852",
               "early": "9a629ed7f555bc53e8b58f8e05cacf166150d4c91bf68f90280103a5ebe6aeef"}},
-    "TimerFiles")
+    "TimerFiles", ("k09/Pages.lean", "k10/Image.lean"), ("Pages.bases", "Pages.lookup_layout", "K10.linked_exact"))
 OUT = Path("build/k10-image")  # the same trial has K0.9's files in build/k04
 FILES = Path("build/k10/TimerFiles.v")
 audit_log = partial(k07_image.audit_log, pair=TIMER)

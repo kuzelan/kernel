@@ -23,7 +23,7 @@ LOAD = k07_image.Pair(
                 "allow": "7073c149b2abd1ba15aa4f5bc50c830a1a3da1b9d8d92752fa63f09e3b3a2756"},
      "high": {"deny": "786b2e581c0cc974f626bfd0de90d767670afcd672f9225c21d53eaa773237c2",
               "allow": "35bebeddd5deabd4bed4167ab912b5cb1c51daaf85276f71d163e306209b4ff0"}},
-    "LoadFiles")
+    "LoadFiles", ("k09/Pages.lean", "k09/Image.lean"), ("Pages.bases", "Pages.lookup_layout", "K09.linked_exact"))
 FILES = Path("build/k09/LoadFiles.v")
 audit_log = partial(k07_image.audit_log, pair=LOAD)
 

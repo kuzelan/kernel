@@ -1,7 +1,6 @@
 """Build one K0.9 trial inside a disposable ./dev copy. Use k09_verify.py for audit."""
 
 import argparse
-import json
 from pathlib import Path
 import shutil
 import sys
@@ -59,8 +58,7 @@ def cases(control):
 def sources(data):
     # The unmodified K0.7 modules import this accepted file for its constants.
     # Only LoadFiles describes the K0.9 images.
-    prior = k07_image.rocq_input({name: json.dumps(k07_image.expected_probe("advance", base))
-                                  for name, (_, base, _) in k07_image.LINKS.items()})
+    prior = k07_image.expected_rocq("advance")
     require(sha(prior) == PRIOR, "changed K0.7 input")
     result = k07.sources(prior)
     result["LoadFiles"] = data.decode()

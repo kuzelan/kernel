@@ -96,7 +96,7 @@ Proof.
   destruct mpie; (eapply serves_as;
     [ load_checked u a F R G; head_as to_load; read_known;
       lazymatch goal with |- context [is_valid_physaddr ?x ?y] => replace (if is_valid_physaddr x y then _ else _) with
-        (returnM (subrange_vec_dec (n := 64) a 63 0) : M (mword 64)) 
+        (returnM (subrange_vec_dec (n := 64) a 63 0) : M (mword 64))
           by (destruct (is_valid_physaddr x y); reflexivity) end;
       rewrite whole_word; head_as to_load; read_known; apply performs_serves, performs_done;
       transitivity (Trap (User, {| ExceptionContext_trap := E_Load_Access_Fault tt;

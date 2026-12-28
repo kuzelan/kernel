@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
+import re
 import struct
 import sys
 import unittest
@@ -57,7 +58,8 @@ def image_log(data, case, pair=image.TRIP):
     linked = image.rocq_input(probes, pair)
     with redirect_stdout(StringIO()) as disk:
         binding = "".join(image.k04.bind(name, data[name]) for name in BASES)
-    fixture = (image.ROOT / "proof" / pair.step / "Image.lean").read_bytes()
+    proof = image.ROOT / "proof"
+    fixture = b"\n".join((proof / name).read_bytes() for name in pair.fixtures)
     source = image.k04.program() + b"\n" + fixture.replace(b"-- INPUTS\n", binding.encode())
     lines = [
         f"command {pair.name}-assemble zig -cc1as -triple riscv64-unknown-elf -target-cpu generic-rv64 "
@@ -71,8 +73,10 @@ def image_log(data, case, pair=image.TRIP):
     lines += [disk.getvalue().rstrip(), "binding " + json.dumps(binding),
               f"artifact Checked.lean {len(source)} {image.sha(source)}",
               "command check lean -j1 -t0 -DwarningAsError=true Checked.lean"]
-    for module in ("K04", pair.step.upper()):
-        for line in (image.ROOT / "proof" / module.lower() / "Image.lean").read_text().splitlines():
+    for path in ("k04/Image.lean", *pair.fixtures):
+        text = (proof / path).read_text()
+        module = re.search(r"^namespace (\w+)$", text, re.M)[1]
+        for line in text.splitlines():
             if line.startswith("#print axioms "):
                 name = line.split()[-1]
                 report = {"source_bound": "does not depend on any axioms", "lookup_congr": "does not depend on any axioms",

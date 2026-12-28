@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import k09_verify as verifier
 from k09_verify import driver, k05_externs, k09_image, universal
 from k03_verify import sha
+from k10_verify import PHASES
 import test_k05_verify as k05_test
 from test_k05_verify import ACTIVE, ALL, MODEL, RESOURCE_LOG, SAMPLES, TYPES
 from test_k06_verify import statements
@@ -186,7 +187,7 @@ class Sources(unittest.TestCase):
         for name in ("UniversalCheck", "UniversalRequired", "UniversalResumed"):
             self.assertEqual(generated[name], prior[name])
         control = generated["UniversalDenied"]
-        self.assertEqual(re.findall(r"^Variable (\w+) : (\w+)\.", control, re.M), 
+        self.assertEqual(re.findall(r"^Variable (\w+) : (\w+)\.", control, re.M),
                          [(name, TYPES[name]) for name in ALL if name in ACTIVE or name == "plat_term_read"])
         self.assertNotIn("witness_", control)
         denied = files["Denied"]
@@ -239,7 +240,7 @@ class TrialCase(unittest.TestCase):
         return k05_test.artifact_log(self.cache, {}, False) + "".join(f"{pin} {name}\n" for name, pin in ids.items())
 
     def trial(self, phase, case=None, linked=None, edit=lambda log: log):
-        _, kind, control = self.verifier.PHASES[phase]
+        _, kind, control = PHASES[phase]
         driver, files, work = self.verifier.driver, self.files[control], self.tmp / ("kuzelan-trial-" + phase)
         log = f"trial_root {work}\n" + self.artifact_log(control)
         for name, output in self.outputs(files, control).items():
@@ -314,16 +315,16 @@ class Trials(TrialCase):
                 self.assertNotEqual(bad, raw["Universal"])
                 self.rejected(reason, self.semantics, control, Universal=bad)
             self.assertEqual(self.semantics(control), expected)
-        # One lemma left out of the single report.
+        # One lemma left out of the single report, and the report of another term.
         whole = self.files[None]["Universal"]
-        self.files[None]["Universal"] = whole.replace("  existT _ (@slot_history);\n", "")
-        self.assertNotEqual(self.files[None]["Universal"], whole)
-        self.rejected("lemmas without a report", self.semantics, None)
+        for old, new in (("  existT _ (@slot_history);\n", ""), ("Assumptions every_proof.", "Assumptions exec.")):
+            self.files[None]["Universal"] = whole.replace(old, new)
+            self.assertNotEqual(self.files[None]["Universal"], whole)
+            self.rejected("lemmas without a report", self.semantics, None)
 
-    def test_one_trial_and_comparison(self):
-        trials = {}
-        for phase, (_, _, control) in verifier.PHASES.items():
-            trials[phase] = good = self.trial(phase)
+    def test_one_trial(self):
+        for phase, control in (("proof", None), ("permit", "permit")):
+            good = self.trial(phase)
             case, other = ("allow", "deny") if control else ("deny", "allow")
             self.assertEqual(good["case"], case)
             self.rejected(f"linked case is {other}", self.trial, phase, case=other)
@@ -338,19 +339,6 @@ class Trials(TrialCase):
         # An object left by a rejected obligation is not a rejection.
         self.rejected("wrong pinned or generated artifacts", self.trial, "permit",
                       edit=lambda log: log.replace("cwd=", "a" * 64 + " build/k09/Denied.vo\ncwd=", 1))
-        verifier.compare_all(trials)
-        for phase, name, reason in (("permit", "build/k09/Program.vo", "unexpected mutation"),
-                                    ("permit", "build/k09/Window.v", "unexpected mutation"),
-                                    ("permit", "build/k07/Round.vo", "unexpected mutation"),
-                                    ("restore", "build/k09/Window.vo", "restore changed")):
-            changed = trials[phase] | {"identities": trials[phase]["identities"] | {name: "0" * 64}}
-            self.rejected(reason, verifier.compare_all, trials | {phase: changed})
-        for phase, change, reason in (
-            ("restore", {"observations": trials["permit"]["observations"]}, "restore changed observations"),
-            ("permit", {"candidate_sha256": "other"}, "changed candidate_sha256"),
-            ("permit", {"workdir": trials["proof"]["workdir"]}, "reused trial copy"),
-        ):
-            self.rejected(reason, verifier.compare_all, trials | {phase: trials[phase] | change})
 
 
 class Evidence(unittest.TestCase):

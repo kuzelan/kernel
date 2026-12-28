@@ -18,7 +18,7 @@ PINS = {
     "proof/k10/timer.s": "226f323ddc3eb5889e8fc2a170cf5852eb18351fca3ea0f9654d96d1ba5886aa",
     "proof/k10/timer.ld": "d3ab6b0e955967ca0e477d6beee6c032f747c784d7e794b0c496f5c37a9e5c62",
     "proof/k10/high.ld": "636990f230ae0245b21cd3f618da518bd081c21bbeadec17d4b3db636e82a49a",
-    "proof/k10/Image.lean": "c132999b8caf49a2ff50033e2b07ed147fbd8fc254a859d352696aee35b644f5",
+    "proof/k10/Image.lean": "903c9e15d3ca61731d8a3513534ff095cac5a474faa36211422ba29adad2f02f",
     "proof/k10/Clock.v": "592a1a361c904787b2e0af90a5a5db9aad8cce30b8e28cbde20047861c49c618",
     "proof/k10/Handler.v": "52d311c2f463a15fbd3e366e79e0de6fca75c343117d5a76ba0768acae5fd73d",
     "proof/k10/Track.v": "46a1ece0d77af494c3586d79322d6de1e940901638082c3d0291fecd69537bbc",
@@ -30,18 +30,18 @@ PINS = {
 }
 REQUIRED = {"tools/k10.py", "tools/k10_externs.py", "tools/k10_image.py", "tools/k10_verify.py",
             "tools/test_k10_image.py", "tools/test_k10_verify.py", "evidence/K0.10.md", *PINS}
-NAME, TOOLS, TRIALS = "k10", ("cache", "lean"), {**k09_verify.TRIALS, "K0.10": "tools/k10.py"}
-TESTS = (*k09_verify.TESTS, "k10_verify", "k10_image")
+NAME, TOOLS, TRIALS = "k10", ("cache", "lean"), {"K0.9": "tools/k09.py", "K0.10": "tools/k10.py"}
+TESTS = ("k09_verify", "k09_image", "k10_verify", "k10_image")
 MATCHED = "Proofs with witnesses of both steps, all three controls and the restored replay matched."
 # Each phase is one trial: the step it belongs to, its kind and the control it applies. A trial of K0.10 contains
 # all of K0.9, so the clean one and the restoration serve both steps.
-PHASES = {"proof": ("K0.10", "proof", None), "permit": k09_verify.PHASES["permit"],
+PHASES = {"proof": ("K0.10", "proof", None), "permit": ("K0.9", "mutation", "permit"),
           "drop": ("K0.10", "mutation", "drop"), "early": ("K0.10", "mutation", "early"),
           "restore": ("K0.10", "restore", None)}
 UNIVERSAL = {
-    None: "2a1d8a1b9a15a6c25ab6c1fb47c04cf7a0ec3784cfe36ab3515731c636341a12",
-    "drop": "75d268db1d507203acf27f5886ff7cca9d840303c25395341c05f188cbb81357",
-    "early": "c932babb45e45c680128ca81dc4f958ed8c1370dc47b5164a22010845e8d77ce",
+    None: "5e2ef46900de73afbbe170f0eaa83b8983d81e5fbceea3bcce431e8a412bdb94",
+    "drop": "efc4d1110d54770a2caf6993c1bd3601756238629044ea34dc833b87ef88c764",
+    "early": "6220cfbc23ffd991b6e4209dd25fb6861f4c2b30fea3ddad48d1039b9fd3c820",
 }
 UNIVERSAL_ONCE = "c95d0fe393f2be80ab11e210c4b511bdc9f68bb8eca1180c150715eddd68e171"
 UNIVERSAL_FILES = {f"build/universal/{name}.vo" for name in ("Universal", *driver.RESTATED)}

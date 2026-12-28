@@ -44,6 +44,9 @@ class Pair:
     objects: dict
     elves: dict
     module: str = "Files"
+    # The Lean files checked after K0.4's, and the theorems they report in order.
+    fixtures: tuple = ("k07/Image.lean",)
+    reports: tuple = ("K07.bases", "K07.lookup_layout", "K07.linked_exact")
 
 
 TRIP = Pair("k07", "trip", LINKS, MACHINE, USER, OBJECT_LENGTH, ELF_LENGTH, OBJECT, ELF)
@@ -74,7 +77,7 @@ def build(lean, zig, deadline, pair=TRIP):
     data = {name: (k04.OUT / f"{file}.elf").read_bytes() for name, (file, _, _) in pair.links.items()}
     binding = "".join(k04.bind(name, data[name]) for name in pair.links)
     print("binding", json.dumps(binding))
-    fixture = Path("proof", pair.step, "Image.lean").read_bytes()
+    fixture = b"\n".join(Path("proof", name).read_bytes() for name in pair.fixtures)
     require(fixture.count(b"-- INPUTS\n") == 1, "missing or ambiguous file binding")
     source = k04.program() + b"\n" + fixture.replace(b"-- INPUTS\n", binding.encode())
     (k04.OUT / "Checked.lean").write_bytes(source)
@@ -115,7 +118,8 @@ def disk_case(data, base, pair=TRIP):
 
 
 def expected_probe(case, base, pair=TRIP):
-    # Independent fixed predictions, never fed to the proof or Rocq generator.
+    # Independent fixed predictions. A trial never feeds them to the files it checks. Later steps rebuild the
+    # accepted constants of an earlier step from them, under a pinned digest.
     user, size, page = base + 4096, len(pair.machine[case]), len(pair.user)
     cells = [[base-1]]
     cells.extend([base+i, v, 5, 4096+i] for i, v in enumerate(pair.machine[case]))
@@ -183,17 +187,15 @@ def audit_log(log, lean, zig, pair=TRIP):
         require(part.startswith(f"def {name} : "), "definition order")
         check_binding(disk[name], part.replace(f"def {name} : ", "def linked : ", 1))
     src = ROOT / "proof"
-    source = b"\n".join((src / name).read_bytes() for name in
-                        ("k04/Image.lean", "k04/Main.lean", f"{pair.step}/Image.lean"))
+    source = b"\n".join((src / name).read_bytes() for name in ("k04/Image.lean", "k04/Main.lean", *pair.fixtures))
     source = source.replace(b"-- INPUTS\n", binding.encode())
     expect(f"artifact Checked.lean {len(source)} {sha(source)}")
     expect(f"command check {lean} -j1 -t0 -DwarningAsError=true Checked.lean")
-    own = [f"{pair.step.upper()}.{name}" for name in ("bases", "lookup_layout", "linked_exact")]
-    for name in [f"K04.{n}" for n in k05.K04] + own:
+    for name in (*(f"K04.{n}" for n in k05.K04), *pair.reports):
         if name in {"K04.source_bound", "K04.lookup_congr"}:
             expect(f"'{name}' does not depend on any axioms")
         else:
-            axioms = "propext" if name == own[0] else "propext, Quot.sound"
+            axioms = "propext" if name == pair.reports[0] else "propext, Quot.sound"
             expect(f"'{name}' depends on axioms: [{axioms}]")
     for name in pair.links:
         expect(f"transcription {name} " + json.dumps(list(disk[name])))
