@@ -1,5 +1,6 @@
 """The K0.9 checkpoint verifier. From the checkout root: python3 -I -B tools/k09_verify.py CACHE LEAN [--phase NAME]."""
 
+from functools import partial
 from pathlib import Path
 import re
 import sys
@@ -42,7 +43,7 @@ PINS = {
 }
 REQUIRED = {"tools/k09.py", "tools/k09_externs.py", "tools/k09_image.py", "tools/k09_verify.py",
             "tools/test_k09_image.py", "tools/test_k09_verify.py", "evidence/K0.9.md", *PINS}
-NAME, TRIAL, TOOLS = "k09", "tools/k09.py", ("cache", "lean")
+NAME, TOOLS, TRIALS = "k09", ("cache", "lean"), {"K0.9": "tools/k09.py"}
 TESTS = ("k09_verify", "k09_image")
 MATCHED = "Proof with witness, the control and the restored replay matched."
 # Each phase is one trial: the step it belongs to, its kind and the control it applies.
@@ -59,7 +60,6 @@ CHANGED = {"proof/k09/window.s", "build/k09/LoadFiles.v", "build/k09/LoadFiles.v
            "build/universal/UniversalRequired.vo", "build/universal/UniversalResumed.vo",
            "build/k09/Denied.vo", "build/universal/UniversalDenied.vo"}
 MODULES = (*universal.PRIOR, *universal.MODULES, "Denied")
-EARLIER = ("user_mode_required", *k06.OBLIGATIONS, *k07.OBLIGATIONS)
 
 
 def preflight(cache, lean):
@@ -100,41 +100,51 @@ def dependencies(arguments, control=None):
     return result
 
 
-def semantics(raw, sources, model, control):
+def exported(proofs, arguments):
+    """What Universal exports: the proofs of each step in turn, after that step's definitions."""
+    older = [name for name in proofs if name in k06_verify.dependencies(arguments, True)]
+    prior = [name for name in proofs if name in k07_verify.dependencies(arguments, "exchange") and name not in older]
+    return (*k07_externs.k06.EXPORTS, *older, *k07_externs.EXPORTS[1:], *prior,
+            *universal.EXPORTS, *proofs[len(older) + len(prior):])
+
+
+def generated(control):
+    """The pinned sources of the universal recheck."""
+    return {"Universal": UNIVERSAL[control == "permit"], "UniversalCheck": k05_verify.UNIVERSAL_CHECK,
+            "UniversalRequired": k06_verify.UNIVERSAL_REQUIRED, "UniversalResumed": k07_verify.UNIVERSAL_RESUMED,
+            "UniversalDenied": UNIVERSAL_DENIED}
+
+
+def semantics(verifier, raw, sources, model, control):
+    """What the outputs of one trial show. verifier is this module or a later one with the same names."""
+    driver = verifier.driver
     externals = k05_externs.inventory(model)
     arguments = [key for key in externals if key not in UNUSED]
     require(len(arguments) == 73, "unexpected K0.3 active external inventory")
-    permit, rejected = control == "permit", driver.CONTROLS.get(control, ())
-    for name in ("Entry", "Trap", "Round"):
-        driver.witnesses(name, raw[name], permit)
-    rows = driver.witnesses("Window", raw["Window"], permit)
-    require(driver.witnesses("Universal", raw["Universal"], permit) == rows, "direct/universal observations")
+    rejected = driver.CONTROLS.get(control, ())
+    rows = [driver.witnesses(name, raw[name], control) for name in driver.WITNESSED][-1]
+    require(driver.witnesses("Universal", raw["Universal"], control) == rows, "direct/universal observations")
     for name, theorems in driver.CHECKED.items():
         if name in rejected:
-            driver.rejection(name, sources[name], 1, raw[name])
+            driver.rejection(control, name, sources[name], 1, raw[name])
             continue
         for theorem in theorems:
             require(k03.checked(raw[name], theorem), f"{name}: missing {theorem}")
-    reports = direct(raw, sources, dependencies(arguments, control), [name for name in MODULES if name not in rejected])
+    reports = direct(raw, sources, verifier.dependencies(arguments, control),
+                     [name for name in verifier.MODULES if name not in rejected])
 
-    # Universal reports the proofs of each step in turn, after that step's exported definitions.
-    proofs = [name for name in reports if name not in (*EARLIER, *driver.OBLIGATIONS)]
-    older = [name for name in proofs if name in k06_verify.dependencies(arguments, True)]
-    prior = [name for name in proofs if name in k07_verify.dependencies(arguments, "exchange") and name not in older]
+    obligations = sum(driver.RESTATED.values(), ())
+    proofs = [name for name in reports if name not in obligations]
     # One report covers a term that uses every lemma. The rest are the inhabitants.
     require(re.findall(r"existT _ \(@(\w+)\)", sources["Universal"]) == proofs, "lemmas without a report")
     closed = 1 + len(externals)
-    names = (*k07_externs.k06.EXPORTS, *older, *k07_externs.EXPORTS[1:], *prior,
-             *universal.EXPORTS, *proofs[len(older) + len(prior):])
-    taken = exports("Universal", raw["Universal"], names, externals, closed)
-    for name, bound in universal.bindings(externals).items():
+    taken = exports("Universal", raw["Universal"], verifier.exported(proofs, arguments), externals, closed)
+    for name, bound in driver.universal.bindings(externals).items():
         require(taken[name] == bound, "wrong binding: " + name)
-    restated = {"UniversalCheck": ["user_mode_required"], "UniversalRequired": k06.OBLIGATIONS,
-                "UniversalResumed": k07.OBLIGATIONS, "UniversalDenied": driver.OBLIGATIONS}
-    for name, obligations in restated.items():
+    for name, restated in driver.RESTATED.items():
         if name not in rejected:
-            taken.update(exports(name, raw[name], obligations, externals, len(obligations)))
-            closed += len(obligations)
+            taken.update(exports(name, raw[name], restated, externals, len(restated)))
+            closed += len(restated)
     # Tactics add some unused externals. None that a proof depends on may be missing.
     for name, needed in reports.items():
         require(set(needed) <= set(taken[name]), "external not quantified: " + name)
@@ -142,33 +152,40 @@ def semantics(raw, sources, model, control):
                 inhabitants=len(externals))
 
 
-def audit(run, data, tmp, supervision, cache, lean, control):
+def audit_step(verifier, run, data, tmp, supervision, cache, lean, control):
+    driver = verifier.driver
     log = (run / "output.log").read_bytes()
     text = log.decode()
-    permit, rejected = control == "permit", driver.CONTROLS.get(control, ())
+    rejected = driver.CONTROLS.get(control, ())
     require("Traceback" not in text and text.count("Error:") == len(rejected), "unrelated errors")
     work = Path(single(r"^trial_root (.+)$", text))
     require(work.parent == tmp and work.name.startswith("kuzelan-trial-") and not work.exists(),
             "expected one fresh disposable copy")
     raw, metadata = stages(log, {name: int(name in rejected) for name in driver.STAGES},
                            lambda name: driver.command(name, cache, lean, work))
-    image = k09_image.audit_log(raw["image"], lean, cache / k05.ZIG)
-    case = image.pop("case")
-    require(case == ("allow" if permit else "deny"), f"linked permission is {case}")
+    images, linked = {}, {}
+    for name, (image, _) in driver.IMAGES.items():
+        images[name] = found = image.audit_log(raw[name], lean, cache / k05.ZIG)
+        case = found.pop("case")
+        require(case == driver.cases(control)[name], f"linked case is {case}")
+        linked[image.FILES] = k05_image.linked_from_log(raw[name])
     model = (cache / pins.CHECKED / "rv64d.v").read_bytes()
-    files = driver.sources(k05_image.linked_from_log(raw["image"]))
-    files.update(universal.generate(model, files))
-    ids = identities(text, cache, files, {str(driver.ASSEMBLY): sha(driver.assembly(permit).encode())},
-                     driver.folder, rejected, {
-                         "Universal": UNIVERSAL[permit], "UniversalCheck": k05_verify.UNIVERSAL_CHECK,
-                         "UniversalRequired": k06_verify.UNIVERSAL_REQUIRED,
-                         "UniversalResumed": k07_verify.UNIVERSAL_RESUMED, "UniversalDenied": UNIVERSAL_DENIED})
-    require(ids["build/k09/LoadFiles.v"] == image["LoadFiles.v"], "compiled input differs from Lean extraction")
+    files = driver.sources(*linked.values())
+    files.update(driver.universal.generate(model, files))
+    ids = identities(text, cache, files,
+                     {str(path): sha(source.encode()) for path, source in driver.assemblies(control).items()},
+                     driver.folder, rejected, verifier.generated(control))
+    for path, found in zip(linked, images.values(), strict=True):
+        require(ids[str(path)] == found[path.name], "compiled input differs from Lean extraction")
+    own = images.popitem()[1]
     return dict(run=run.name, child_status=data["exit_code"], workdir=str(work), argv=data["argv"], case=case,
                 record_sha256=digest(run / "trial.json"), transcript_sha256=data["log_sha256"],
                 packet_sha256=digest(run / "packet.md"), harness_seconds=data["finished"]-data["started"],
-                stages=metadata, artifacts=image, identities=ids, supervision=supervision,
-                **resources(text, supervision), **semantics(raw, files, model, control))
+                stages=metadata, artifacts=own, prior_artifacts=images, identities=ids, supervision=supervision,
+                **resources(text, supervision), **semantics(verifier, raw, files, model, control))
+
+
+audit = partial(audit_step, sys.modules[__name__])
 
 
 def compare_all(trials):

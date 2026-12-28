@@ -1,5 +1,6 @@
 """Synthetic K0.9 verifier controls. No compiler, toolchain or source mutation in these tests."""
 
+from contextlib import ExitStack
 from itertools import product
 from pathlib import Path
 import re
@@ -28,13 +29,13 @@ THEOREMS = ["installed_access", "load_outcome", "linked_outcomes", "linked_load"
 OBLIGATIONS = ["denied_load_required", "linked_word_denies"]
 PROOF = "  all: split; [clear; vm_compute; reflexivity |]."
 REJECTED = 'File "./{}.v", line {}, characters 34-45:\nError: Unable to unify "[]" with "[1611520634]".\n'
-LINKED = {False: b"Definition load_first_entry := 1.\n", True: b"Definition load_first_entry := 2.\n"}
+LINKED = {None: b"Definition load_first_entry := 1.\n", "permit": b"Definition load_first_entry := 2.\n"}
 FIELDS = driver.FIELDS
 
 
-def transcript(permit=False, change=None):
+def transcript(control=None, change=None):
     """Four rows as Rocq prints them. A change is (base, pending, call, field, value)."""
-    text = ""
+    text, permit = "", control == "permit"
     on, off, old = 8589934720, 8589934592, 9223372036854775815
     for pending in (0, 128):
         rows = []
@@ -68,15 +69,15 @@ def transcript(permit=False, change=None):
 
 
 class Observations(unittest.TestCase):
-    def rejected(self, output, permit, reason):
-        with self.subTest(permit=permit, reason=reason), self.assertRaisesRegex(ValueError, reason):
-            driver.witnesses("Window", output, permit)
+    def rejected(self, output, control, reason):
+        with self.subTest(control=control, reason=reason), self.assertRaisesRegex(ValueError, reason):
+            driver.witnesses("Window", output, control)
 
     def test_every_field(self):
-        for permit in (False, True):
-            self.assertEqual(len(driver.witnesses("Window", transcript(permit), permit)), 4)
+        for control in (None, "permit"):
+            self.assertEqual(len(driver.witnesses("Window", transcript(control), control)), 4)
             for base, pending, call, field in product(BASES, (0, 128), range(11), FIELDS):
-                self.rejected(transcript(permit, (base, pending, call, field, None)), permit,
+                self.rejected(transcript(control, (base, pending, call, field, None)), control,
                               f"^base {base:#x} mip {pending} call {call} {field}: ")
 
     def test_specified_failures(self):
@@ -91,22 +92,22 @@ class Observations(unittest.TestCase):
                 (6, "x7", 0), (7, "x28", 29), (7, "x28", 0),  # wrong value read back
                 (5, "pmpcfg0", 0), (3, "pmpaddr0", 0), (10, "pc_after", user + 8), (10, "privilege_after", 0),
             ):
-                self.rejected(transcript(False, (base, pending, index, field, value)), False,
+                self.rejected(transcript(None, (base, pending, index, field, value)), None,
                               f"^base {base:#x} mip {pending} call {index} {field}: {value} != ")
             for index, field, value in ((10, "x10", 10), (10, "result_kind", 1), (10, "bus_reads", 1), (10, "minstret", 9),
                                         (10, "mcause", 5), (4, "instbits", 29360915)):
-                self.rejected(transcript(True, (base, pending, index, field, value)), True,
+                self.rejected(transcript("permit", (base, pending, index, field, value)), "permit",
                               f"^base {base:#x} mip {pending} call {index} {field}: {value} != ")
 
     def test_missing_data_and_other_case(self):
-        for permit in (False, True):
-            good = transcript(permit)
+        for control, other in ((None, "permit"), ("permit", None)):
+            good = transcript(control)
             for bad, reason in (
                 ("", "missing or unexpected witness"), (good + good, "missing or unexpected witness"),
                 (re.sub(r"(;\n         \d+){26}\];", "];", good, count=1), "witness length"),  # a missing call
-                (transcript(not permit), "^base 0x80000000 mip 0 call 4 instbits: "),
+                (transcript(other), "^base 0x80000000 mip 0 call 4 instbits: "),
             ):
-                self.rejected(bad, permit, reason)
+                self.rejected(bad, control, reason)
 
 
 def needs(name):
@@ -129,42 +130,33 @@ def exported(module, names):
     return text
 
 
+def extend(files, before, universal, rows, report, exported):
+    """Outputs of a step's modules, and Universal with that step's rows and exports added to what it printed before."""
+    closed = verifier.k05_verify.CLOSED + "\n"
+    names = {module: k05_externs.reports(files[module]) for module in universal.MODULES}
+    result = {module: rows.get(module, "") + "".join(map(report, names[module])) for module in names}
+    start = re.search(r"^(Arguments|Expands to)", before, re.M).start()
+    end = before.index(closed)
+    proofs = [name for module in names.values() for name in module]
+    result["Universal"] = (before[:start] + "".join(rows.values()) + before[start:end]
+                           + exported("Universal", [*universal.EXPORTS, *proofs])
+                           + closed * (1 + len(ALL)) + before[end:].replace(closed, ""))
+    return result
+
+
 def outputs(files, control=None):
     """K0.7's synthetic outputs, with K0.9's stages and reports added."""
-    closed, permit = verifier.k05_verify.CLOSED + "\n", control == "permit"
+    closed = verifier.k05_verify.CLOSED + "\n"
     result = k07_test.outputs(files | {"Observed": ""})
     result["image"] = "rocq " + files["LoadFiles"].encode().hex() + "\n"
-    names = {module: k05_externs.reports(files[module]) for module in universal.MODULES}
-    rows = transcript(permit) + statements(THEOREMS)
-    for module in names:
-        result[module] = "".join(map(report, names[module]))
-    result["Window"] = rows + result["Window"]
-    proofs = [name for module in universal.MODULES for name in names[module]]
-    text = result["Universal"]
-    start = re.search(r"^(Arguments|Expands to)", text, re.M).start()
-    end = text.index(closed)
-    result["Universal"] = (text[:start] + rows + text[start:end] + exported("Universal", [*universal.EXPORTS, *proofs])
-                           + closed * (1 + len(ALL)) + text[end:].replace(closed, ""))
+    rows = {"Window": transcript(control) + statements(THEOREMS)}
+    result.update(extend(files, result["Universal"], universal, rows, report, exported))
     result["Denied"] = "".join(map(report, OBLIGATIONS)) + statements(OBLIGATIONS)
     result["UniversalDenied"] = exported("UniversalDenied", OBLIGATIONS) + closed * 2 + statements(OBLIGATIONS)
-    if permit:
+    if control:
         for module in ("Denied", "UniversalDenied"):
             result[module] = REJECTED.format(module, files[module].splitlines().index(PROOF) + 1)
     return {stage: result[stage] for stage in driver.STAGES}
-
-
-def artifact_log(cache, files, control):
-    ids = {"proof/k09/window.s": sha(driver.assembly(control == "permit").encode())}
-    for name, source in files.items():
-        path = str(driver.folder(name) / name) + ".v"
-        ids[path] = sha(source.encode())
-        if name not in driver.CONTROLS.get(control, ()):
-            # These have the same source in both cases. Their objects also depend on LoadFiles.
-            dependent = ("Window", "UniversalCheck", "UniversalRequired", "UniversalResumed")
-            linked = files["LoadFiles"] if name in dependent else ""
-            ids[path + "o"] = (verifier.k03.CONFIG_VO if name == "Config" else
-                               sha(("object" + source + linked).encode()))
-    return k05_test.artifact_log(cache, {}, False) + "".join(f"{pin} {name}\n" for name, pin in ids.items())
 
 
 class Sources(unittest.TestCase):
@@ -174,12 +166,12 @@ class Sources(unittest.TestCase):
         pairs = zip(clean.splitlines(), changed.splitlines(), strict=True)
         self.assertEqual([p for p in pairs if p[0] != p[1]], [("    addi x6, x0, 0x1c", "    addi x6, x0, 0x1d")])
         # No Rocq source depends on the case except through the linked bytes.
-        self.assertEqual({k for k, v in driver.sources(LINKED[False]).items()
-                          if v != driver.sources(LINKED[True])[k]}, {"LoadFiles"})
+        self.assertEqual({k for k, v in driver.sources(LINKED[None]).items()
+                          if v != driver.sources(LINKED["permit"])[k]}, {"LoadFiles"})
 
     @patch.object(k05_externs, "MODEL", sha(MODEL))
     def test_universal_arguments(self):
-        files = driver.sources(LINKED[False])
+        files = driver.sources(LINKED[None])
         generated = universal.generate(MODEL, files)
         body, after = generated["Universal"].split("End K05Externals.\n")
         self.assertFalse(re.search(r"^Axiom |^Print Assumptions |K\d\d Require", body, re.M))
@@ -201,7 +193,12 @@ class Sources(unittest.TestCase):
         self.assertIn(denied[denied.index("Theorem "):denied.index("Print Assumptions")], control)
 
 
-class Trials(unittest.TestCase):
+class TrialCase(unittest.TestCase):
+    """Synthetic trials of one step. A later step replaces these four."""
+    verifier, outputs = verifier, staticmethod(outputs)
+    linked = {control: (data,) for control, data in LINKED.items()}
+    dependent = {"Window": "LoadFiles"}
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -213,29 +210,39 @@ class Trials(unittest.TestCase):
         for name in ("trial.json", "packet.md"):
             (self.tmp / name).touch()
         # Replace only the pins of the synthetic model and its generated sources.
-        with patch.object(k05_externs, "MODEL", sha(MODEL)):
-            self.files = {}
-            for control in (None, "permit"):
-                files = driver.sources(LINKED[control == "permit"])
-                self.files[control] = files | universal.generate(MODEL, files)
-        clean = {name: sha(text.encode()) for name, text in self.files[None].items()}
-        combined = {control == "permit": sha(self.files[control]["Universal"].encode()) for control in self.files}
-        for change in (patch.object(k05_externs, "MODEL", sha(MODEL)),
-                       patch.object(verifier.k05_verify, "UNIVERSAL_CHECK", clean["UniversalCheck"]),
-                       patch.object(verifier.k06_verify, "UNIVERSAL_REQUIRED", clean["UniversalRequired"]),
-                       patch.object(verifier.k07_verify, "UNIVERSAL_RESUMED", clean["UniversalResumed"]),
-                       patch.multiple(verifier, UNIVERSAL=combined, UNIVERSAL_DENIED=clean["UniversalDenied"])):
-            change.start()
-            self.addCleanup(change.stop)
+        change = patch.object(k05_externs, "MODEL", sha(MODEL))
+        change.start()
+        self.addCleanup(change.stop)
+        driver, self.files = self.verifier.driver, {}
+        for control, data in self.linked.items():
+            files = driver.sources(*data)
+            self.files[control] = files | driver.universal.generate(MODEL, files)
+
+    def generated(self, control):
+        return {name: sha(self.files[control][name].encode()) for name in ("Universal", *self.verifier.driver.RESTATED)}
 
     def semantics(self, control, **changed):
-        return verifier.semantics(outputs(self.files[control], control) | changed, self.files[control], MODEL, control)
+        return verifier.semantics(self.verifier, self.outputs(self.files[control], control) | changed,
+                                  self.files[control], MODEL, control)
+
+    def artifact_log(self, control):
+        driver, files = self.verifier.driver, self.files[control]
+        ids = {str(path): sha(text.encode()) for path, text in driver.assemblies(control).items()}
+        for name, source in files.items():
+            path = str(driver.folder(name) / name) + ".v"
+            ids[path] = sha(source.encode())
+            if name not in driver.CONTROLS.get(control, ()):
+                # The same source can give another object, from other linked bytes or another Universal.
+                linked = files["Universal" if name.startswith("Universal") else self.dependent.get(name, "Config")]
+                ids[path + "o"] = (verifier.k03.CONFIG_VO if name == "Config" else
+                                   sha(("object" + source + linked).encode()))
+        return k05_test.artifact_log(self.cache, {}, False) + "".join(f"{pin} {name}\n" for name, pin in ids.items())
 
     def trial(self, phase, case=None, linked=None, edit=lambda log: log):
-        _, kind, control = verifier.PHASES[phase]
-        files, work = self.files[control], self.tmp / ("kuzelan-trial-" + phase)
-        log = f"trial_root {work}\n" + artifact_log(self.cache, files, control)
-        for name, output in outputs(files, control).items():
+        _, kind, control = self.verifier.PHASES[phase]
+        driver, files, work = self.verifier.driver, self.files[control], self.tmp / ("kuzelan-trial-" + phase)
+        log = f"trial_root {work}\n" + self.artifact_log(control)
+        for name, output in self.outputs(files, control).items():
             cwd, argv = driver.command(name, self.cache, self.lean, work)
             code = int(name in driver.CONTROLS.get(control, ()))
             log += f"cwd={cwd} " + " ".join(map(str, argv)) + "\n" + output
@@ -244,41 +251,47 @@ class Trials(unittest.TestCase):
         log = edit(log + RESOURCE_LOG)
         (self.tmp / "output.log").write_text(log)
         data = dict(kind=kind, exit_code=int(bool(control)), argv=[], started=1, finished=2, log_sha256=sha(log.encode()))
-        # Only the image audit is a stand-in. It has its own tests.
-        image = {name: f"{name} {control}" for name in ("window.o", "window.elf", "high.elf", "Checked.lean")}
-        image.update({"case": case or ("allow" if control else "deny"),
-                      "LoadFiles.v": sha(linked or files["LoadFiles"].encode())})
-        with patch.object(k09_image, "audit_log", return_value=image):
-            return verifier.audit(self.tmp, data, self.tmp, SAMPLES, self.cache, self.lean, control) | {
+        # Only the image audits are stand-ins. They have their own tests.
+        own = [*driver.IMAGES][-1]
+        with ExitStack() as stack:
+            for stage, (image, _) in driver.IMAGES.items():
+                wanted = driver.cases(control)[stage]
+                found = {name: f"{name} {wanted}" for name in ("one.o", "one.elf", "high.elf", "Checked.lean")}
+                found.update({"case": (stage == own and case) or wanted, image.FILES.name: sha(
+                    (stage == own and linked) or files[image.FILES.stem].encode())})
+                stack.enter_context(patch.object(image, "audit_log", return_value=found))
+            stack.enter_context(patch.object(self.verifier, "generated", self.generated))
+            return self.verifier.audit(self.tmp, data, self.tmp, SAMPLES, self.cache, self.lean, control) | {
                 "candidate_sha256": "same"}
 
     def rejected(self, reason, call, *args, **options):
         with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
             call(*args, **options)
 
+
+class Trials(TrialCase):
     def test_named_rejection(self):
         for module in driver.CONTROLS["permit"]:
             source = self.files["permit"][module]
             line = source.splitlines().index(PROOF) + 1
             good = REJECTED.format(module, line)
-            driver.rejection(module, source, 1, good)
+            driver.rejection("permit", module, source, 1, good)
             reason = f"{module}: expected only denied_load_required rejection"
             for bad in ("", REJECTED.format(module, line + 1), good.replace("[1611520634]", "[]"),
                         good.replace("[1611520634]", "[1611520635]"), good + good,
                         good.replace('Unable to unify "[]" with "[1611520634]"', "Timeout!"), good + "Stack overflow\n"):
-                self.rejected(reason, driver.rejection, module, source, 1, bad)
+                self.rejected(reason, driver.rejection, "permit", module, source, 1, bad)
             for status in (0, 2, 124, -9):
-                self.rejected(reason, driver.rejection, module, source, status, good)
+                self.rejected(reason, driver.rejection, "permit", module, source, status, good)
 
     def test_outputs_and_assumptions(self):
-        for control in (None, "permit"):
-            permit = control == "permit"
+        for control, other in ((None, "permit"), ("permit", None)):
             raw = outputs(self.files[control], control)
             expected = self.semantics(control)
             for stage in ("Window", "Universal"):
                 for old, new, reason in (
-                    (transcript(permit), transcript(permit, (BASES[1], 128, 10, "x10", 1)), "call 10 x10"),
-                    (transcript(permit), transcript(not permit), "call 4 instbits"),
+                    (transcript(control), transcript(control, (BASES[1], 128, 10, "x10", 1)), "call 10 x10"),
+                    (transcript(control), transcript(other), "call 4 instbits"),
                     *((statements([name]), "", f"{stage}: missing {name}") for name in THEOREMS),
                 ):
                     self.assertIn(old, raw[stage])
@@ -313,7 +326,7 @@ class Trials(unittest.TestCase):
             trials[phase] = good = self.trial(phase)
             case, other = ("allow", "deny") if control else ("deny", "allow")
             self.assertEqual(good["case"], case)
-            self.rejected(f"linked permission is {other}", self.trial, phase, case=other)
+            self.rejected(f"linked case is {other}", self.trial, phase, case=other)
             self.rejected("compiled input differs from Lean extraction", self.trial, phase, linked=b"other")
             for old, new, reason in (
                 ("trial seconds=", "Error: unrelated\ntrial seconds=", "unrelated errors"),

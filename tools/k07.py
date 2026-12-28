@@ -135,15 +135,16 @@ def witnesses(stage, output, repeat):
 
 def rejection(module, source, code, output, proof="  all: clear; vm_compute; reflexivity.", count=2,
               difference='"4104" with "4100"', theorem="resumed_pc_required"):
-    """Accept only the given mismatch in the first obligation, here the PC."""
+    """Accept only the given mismatch in one obligation, here the PC."""
     lines = source.splitlines()
     require(lines.count(proof) == count, "missing fixed proofs")
-    line = lines.index(proof) + 1
+    first = next(n for n, line in enumerate(lines) if line.startswith(f"Theorem {theorem} "))
+    line = lines.index(proof, first) + 1
     start = proof.index("reflexivity")
     # The fixed proof clears its context, so neither message lists an environment.
-    pattern = (rf'File "(?:\./)?{module}\.v", line {line}, characters {start}-{start + 11}:\n'
-               rf'Error:\s+Unable to unify {re.escape(difference)}\.\s*')
-    require(code == 1 and output.count("Error:") == 1 and re.fullmatch(pattern, output),
+    pattern = (rf'File "(?:\./)?{module}\.v", line {line}, characters {start}-{start + 11}: '
+               rf'Error: Unable to unify {re.escape(difference)}\.')
+    require(code == 1 and re.fullmatch(pattern, " ".join(output.split())),
             f"{module}: expected only {theorem} rejection at line {line}")
 
 

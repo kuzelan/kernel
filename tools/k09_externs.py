@@ -30,12 +30,18 @@ def gather(source):
             f"Print Assumptions every_proof.\nDefinition witness_{witnesses}")
 
 
-def generate(model, sources):
-    """Return exact sources. Compile with only rv64d_types and riscv_extras."""
+def combine(model, sources):
+    """The exact sources, with a separate report for each lemma."""
     externals = k05.inventory(model)
     require(tuple(sources) == (*PRIOR, *MODULES, "Denied"), "import order")
     prior = k07.generate(model, {name: sources[name] for name in PRIOR})
     included = set(PRIOR) - {"Check", "Required", "Resumed"}
-    combined = k07.extend(prior["Universal"], sources, included, MODULES, EXPORTS)
-    return prior | {"Universal": gather(combined),
-                    "UniversalDenied": k07.restate("Denied", sources["Denied"], externals, bindings(externals), "linked_load")}
+    return prior | {
+        "Universal": k07.extend(prior["Universal"], sources, included, MODULES, EXPORTS),
+        "UniversalDenied": k07.restate("Denied", sources["Denied"], externals, bindings(externals), "linked_load")}
+
+
+def generate(model, sources):
+    """Return exact sources. Compile with only rv64d_types and riscv_extras."""
+    result = combine(model, sources)
+    return result | {"Universal": gather(result["Universal"])}

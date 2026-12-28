@@ -52,7 +52,8 @@ PINS = {
 REQUIRED = {"tools/k07.py", "tools/k07_externs.py", "tools/k07_image.py", "tools/k07_verify.py",
             "tools/k08_observe.py", "tools/test_k07_image.py", "tools/test_k07_verify.py", "tools/test_k08_observe.py",
             "evidence/K0.7.md", "evidence/K0.8.md", *PINS}
-NAME, TRIAL, TOOLS = "k07", "tools/k07.py", ("cache", "lean", "qemu")
+NAME, TOOLS = "k07", ("cache", "lean", "qemu")
+TRIALS = {"K0.7": "tools/k07.py", "K0.8": "tools/k07.py"}
 TESTS = ("k07_verify", "k07_image", "k08_observe")
 MATCHED = "Proof and QEMU comparison, both controls and the restored replay matched."
 # Each phase is one trial: the step it belongs to, its kind and the control it applies. The clean trial is
@@ -239,7 +240,7 @@ def sequence(verifier, tools, run, names, summary):
             summary["trials"][name] = result = {}
             if control and change is None:
                 change = time.monotonic()
-            argv = [verifier.TRIAL, *map(str, tools), *(["--control", control] if control else [])]
+            argv = [verifier.TRIALS[step], *map(str, tools), *(["--control", control] if control else [])]
             run_phase(argv, run / name, kind, inputs, tmp, roots, float("inf") if change is None else change + 3600,
                       result, lambda *trial: verifier.audit(*trial, *tools, control), step)
             save(run / (name + ".json"), result)
@@ -251,7 +252,7 @@ def sequence(verifier, tools, run, names, summary):
             harness = auxiliary(run, "check", ["./dev", "check"], tmp, summary)
             require(all(f"test_{module}." in harness for module in verifier.TESTS)
                     and harness.endswith("\nOK\n"), "missing regression tests")
-            steps = list(dict.fromkeys(step for step, _, _ in verifier.PHASES.values()))
+            steps = list(verifier.TRIALS)
             impact = auxiliary(run, "impact", ["./dev", "impact", steps[0]], tmp, summary)
             require(impact.startswith("".join(step + ", " for step in steps)) and "K7.11" in impact,
                     "incomplete roadmap impact")
