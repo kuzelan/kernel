@@ -85,10 +85,26 @@ Definition StepRelation := HandoffState -> TimedEvent -> HandoffState -> Prop.
 Inductive TimedRun (step : StepRelation) : HandoffState -> list TimedEvent -> HandoffState -> Prop :=
 | run_stop s : TimedRun step s [] s
 | run_next s t u run e : TimedRun step s run t -> step t e u -> TimedRun step s (run ++ [e]) u.
-(* A run counts until it first reaches the opening. *)
-Definition BoundedBoot (T : Profile) (step : StepRelation) (opens : ScheduleSlot -> HandoffState -> Prop) : Prop :=
+(* What a target may fix: registers that K0.2's state does not have and Entry leaves open, and the three vectors in
+   which Entry leaves entries open. The model has more such registers, and they stay free. *)
+Definition platform_registers : list register := [
+  R_HartState hart_state; R_bitvector_1 elp; R_bitvector_64 minstretcfg; R_bitvector_64 mcyclecfg;
+  R_list_PMA_Region pma_regions; R_option_bitvector_64 htif_tohost_base; R_bitvector_64 medeleg; R_bitvector_64 mideleg;
+  R_bitvector_64 hedeleg; R_bitvector_64 hideleg; R_bitvector_64 senvcfg; R_bitvector_64 mseccfg; R_bitvector_64 satp;
+  R_bitvector_64 vtype; R_bitvector_1 sig_meip; R_bitvector_1 sig_seip; R_bitvector_1 sig_ssip; R_bitvector_1 sig_msip;
+  R_bitvector_64 sig_hgeip; R_vector_1_Trigger triggers; R_vector_1_bitvector_64 tinfos;
+  R_k03_pair_written_trigger_index written_trigger_index; R_k03_pair_written_event_index written_event_index;
+  R_vector_32_bitvector_64 mhpmevent; R_vector_64_bitvector_8 pmpcfg_n; R_vector_64_bitvector_64 pmpaddr_n].
+(* target says what the machine fixes in those registers. Whatever is Structural has to keep a start that satisfies it
+   when only they change, so target cannot exclude an image, a grant or a value that K0.2 allows, such as a pending
+   timer. A run counts until it first reaches the opening. *)
+Definition BoundedBoot (T : Profile) (target : regstate -> Prop) (step : StepRelation)
+    (opens : ScheduleSlot -> HandoffState -> Prop) : Prop :=
   Env (hardware (costs T)) [] /\
-  forall v C I s, Structural T v C I s -> forall run t,
+  (forall v C I s, Structural T v C I s -> exists r, target r /\
+    (forall g, In g platform_registers \/ register_lookup g r = register_lookup g (regs s)) /\
+    Structural T v C I {| regs := r; board := board s; memory := memory s |}) /\
+  forall v C I s, Structural T v C I s -> target (regs s) -> forall run t,
     TimedRun (fun a e b => ~ opens (first_slot C) a /\ step a e b) s run t -> Env (hardware (costs T)) run ->
     total_ticks run <= software (costs T) BootRoutine /\
     (~ opens (first_slot C) t -> exists e u, step t e u /\ Env (hardware (costs T)) (run ++ [e])).

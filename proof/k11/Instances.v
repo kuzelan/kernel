@@ -396,7 +396,8 @@ Proof.
     discriminate N.
 Qed.
 (* Until it opens, the toy boot is at its start, one step in or at the opening. *)
-Lemma toy_runs s run t : TimedRun (fun a e b => ~ opens_second SlotA a /\ toy anywhere 1 a e b) s run t -> entry_pc s ->
+Lemma toy_runs ready s run t :
+  TimedRun (fun a e b => ~ opens_second SlotA a /\ toy ready 1 a e b) s run t -> entry_pc s ->
   (run = [] /\ t = s) \/ (run = [beat 1] /\ t = advanced s) \/ (run = [beat 1; beat 1] /\ opens_second SlotA t).
 Proof.
   intros R. induction R as [s|s t u run e R IH [Quiet [_ [-> ->]]]]; intros At; [left; split; reflexivity |].
@@ -405,16 +406,25 @@ Proof.
   - right. right. split; [reflexivity | exact (proj1 (proj2 (early s At)))].
   - destruct (Quiet Open).
 Qed.
-Theorem example_boots : BoundedBoot example_profile (toy anywhere 1) opens_second.
+(* The target fixes one register of the platform. The boot may run anywhere or need just that register, so ready can be
+   anywhere or hart_on itself. *)
+Definition hart_on (r : regstate) : Prop := register_lookup hart_state r = HART_ACTIVE tt.
+Theorem example_boots (ready : HandoffState -> Prop) : (forall s, hart_on (regs s) -> ready s) ->
+  BoundedBoot example_profile hart_on (toy ready 1) opens_second.
 Proof.
-  split; [exact (beats 0) |]. intros v C I s H run t R _.
-  assert (Go : forall n, exists e u,
-    toy anywhere 1 t e u /\ Env (hardware example_costs) (List.repeat (beat 1) n ++ [e])).
-  { intros n. exists (beat 1), (advanced t). split; [repeat split |].
+  intros Enough. split; [exact (beats 0) |]. split.
+  { intros v C I s H. exists (on_platform (register_set hart_state (HART_ACTIVE tt) init_regstate) (regs s)).
+    split; [destruct (regs s); reflexivity | exact (platform_free _ _ _ _ _ _ H)]. }
+  intros v C I s H On run t R _.
+  assert (Go : forall n u, hart_on (regs u) -> exists e w,
+    toy ready 1 u e w /\ Env (hardware example_costs) (List.repeat (beat 1) n ++ [e])).
+  { intros n u On'. exists (beat 1), (advanced u). split; [exact (conj (Enough u On') (conj eq_refl eq_refl)) |].
     apply steady. intros e E. apply in_app_or in E as [E|[E|[]]]; [exact (repeat_spec _ _ _ E) | exact (eq_sym E)]. }
-  destruct (toy_runs _ _ _ R (structural_start _ _ _ _ _ H)) as [[-> _]|[[-> _]|[-> Open]]]; (split; [discriminate |]).
-  - intros _. exact (Go 0%nat).
-  - intros _. exact (Go 1%nat).
+  destruct (toy_runs _ _ _ _ R (structural_start _ _ _ _ _ H)) as [[-> ->]|[[-> ->]|[-> Open]]];
+    (split; [discriminate |]).
+  - intros _. exact (Go 0%nat s On).
+  - intros _. apply (Go 1%nat). unfold hart_on, advanced, with_word. cbn [regs].
+    rewrite irrelevant_register_set by reflexivity. exact On.
   - intros N. destruct (N Open).
 Qed.
 (* Any register state will do to refute a boot, so take the model's initial one. *)
@@ -423,6 +433,13 @@ Proof.
   intros S K. pose proof (structural_exists T None C init_regstate S K) as H. do 2 eexists.
   split; [exact H | exact (structural_start _ _ _ _ _ H)].
 Qed.
+(* The boots below fail with every target, because each has to allow some start. *)
+Lemma met_start T C target step opens : Sized T -> Checked T C -> BoundedBoot T target step opens ->
+  exists I s, Structural T None C I s /\ target (regs s) /\ entry_pc s.
+Proof.
+  intros S K [_ [B _]]. destruct (some_start T C S K) as [I [s [H _]]]. destruct (B None C I s H) as [r [Met [_ H']]].
+  do 2 eexists. split; [exact H' |]. split; [exact Met | exact (structural_start _ _ _ _ _ H')].
+Qed.
 Definition one_beat s ready cost (R : ready s) (N : ~ opens_second SlotA s) :
   TimedRun (fun a e b => ~ opens_second SlotA a /\ toy ready cost a e b) s [beat cost] (advanced s) :=
   run_next _ s s (advanced s) [] (beat cost) (run_stop _ s) (conj N (conj R (conj eq_refl eq_refl))).
@@ -430,49 +447,72 @@ Definition hurried : Profile := with_costs example_profile
   {| hardware := hardware example_costs;
      software := fun r => match r with BootRoutine => 1 | _ => software example_costs r end;
      demand := example_demand |}.
-Theorem slow_fails : ~ BoundedBoot hurried (toy anywhere 1) opens_second.
+Theorem slow_fails target : ~ BoundedBoot hurried target (toy anywhere 1) opens_second.
 Proof.
-  intros [_ B]. destruct (some_start hurried production example_sized matched_checked) as [I [s [H At]]].
+  intros Boots.
+  destruct (met_start hurried production _ _ _ example_sized matched_checked Boots) as [I [s [H [Met At]]]].
+  destruct Boots as [_ [_ B]].
   destruct (early s At) as [_ [_ [N1 N2]]].
   pose proof (run_next _ s (advanced s) _ _ (beat 1) (one_beat s anywhere 1 Logic.I N1)
     (conj N2 (conj Logic.I (conj eq_refl eq_refl)))) as R.
-  destruct (B None production I s H _ _ R (beats 2)) as [T _]. exact (T eq_refl).
+  destruct (B None production I s H Met _ _ R (beats 2)) as [T _]. exact (T eq_refl).
 Qed.
 Definition not_stuck (s : HandoffState) : Prop := register_lookup PC (regs s) <> Z_to_bv 64 0x80000004.
-Theorem stuck_fails : ~ BoundedBoot example_profile (toy not_stuck 1) opens_second.
+Theorem stuck_fails target : ~ BoundedBoot example_profile target (toy not_stuck 1) opens_second.
 Proof.
-  intros [_ B]. destruct (some_start example_profile production example_sized matched_checked) as [I [s [H At]]].
+  intros Boots. destruct (met_start _ production _ _ _ example_sized matched_checked Boots) as [I [s [H [Met At]]]].
+  destruct Boots as [_ [_ B]].
   destruct (early s At) as [Pc [_ [N1 N2]]].
   assert (Ready : not_stuck s).
   { unfold not_stuck. rewrite At. intros E. apply (f_equal bv_unsigned) in E. discriminate E. }
-  destruct (B None production I s H _ _ (one_beat s not_stuck 1 Ready N1) (beats 1)) as [_ More].
+  destruct (B None production I s H Met _ _ (one_beat s not_stuck 1 Ready N1) (beats 1)) as [_ More].
   destruct (More N2) as [e [u [[Go _] _]]]. exact (Go Pc).
 Qed.
-Theorem frozen_fails : ~ BoundedBoot example_profile (toy anywhere 0) opens_second.
+Theorem frozen_fails target : ~ BoundedBoot example_profile target (toy anywhere 0) opens_second.
 Proof.
-  intros [_ B]. destruct (some_start example_profile production example_sized matched_checked) as [I [s [H At]]].
+  intros Boots. destruct (met_start _ production _ _ _ example_sized matched_checked Boots) as [I [s [H [Met At]]]].
+  destruct Boots as [_ [_ B]].
   destruct (early s At) as [_ [_ [N1 N2]]].
   assert (Still : Env (hardware example_costs) [beat 0]).
   { split; [intros e [<-|[]]; discriminate |]. intros before span after E L. apply (f_equal (@length _)) in E.
     rewrite !length_app in E. cbn in E, L. lia. }
-  destruct (B None production I s H _ _ (one_beat s anywhere 0 Logic.I N1) Still) as [_ More].
+  destruct (B None production I s H Met _ _ (one_beat s anywhere 0 Logic.I N1) Still) as [_ More].
   destruct (More N2) as [e [u [[_ [-> _]] W]]]. exact (proj2 (proj2 (env_fails)) W).
 Qed.
 (* This boot reads the key of A's first grant and stops unless it is 0. *)
 Definition wants_key0 (s : HandoffState) : Prop := byte_at s (part_start example_layout GrantsPart + 2) = number_byte 0.
-Theorem picky_fails : ~ BoundedBoot example_profile (toy wants_key0 1) opens_second.
+Theorem picky_fails target : ~ BoundedBoot example_profile target (toy wants_key0 1) opens_second.
 Proof.
-  intros [_ B].
-  destruct (some_start example_profile (mismatched Case6) example_sized mismatched_checked) as [I [s [H At]]].
+  intros Boots. destruct (met_start _ _ _ _ _ example_sized mismatched_checked Boots) as [I [s [H [Met At]]]].
+  destruct Boots as [_ [_ B]].
   destruct (early s At) as [_ [_ [N1 _]]].
-  destruct (B None _ I s H [] s (run_stop _ s) (beats 0)) as [_ More]. destruct (More N1) as [e [u [[Go _] _]]].
+  destruct (B None _ I s H Met [] s (run_stop _ s) (beats 0)) as [_ More]. destruct (More N1) as [e [u [[Go _] _]]].
   destruct H as [_ [[Bytes _] [_ Ram]]]. pose proof (Ram _ _ (proj2 (Bytes GrantsPart) 2 eq_refl)) as Held.
   unfold wants_key0 in Go. cbn [mismatched regranted candidate_layout production] in Held. rewrite Go in Held.
   apply (f_equal bv_unsigned) in Held. vm_compute in Held. discriminate Held.
 Qed.
-Theorem stall_fails step opens : ~ BoundedBoot (with_costs example_profile
+Lemma pending_structural T v C I s : Structural T v C I s -> Structural T v C I (with_word mip (Z_to_bv 64 0x80) s).
+Proof.
+  destruct s as [r b m]. destruct r. intros [K [H [[E [St [Status [Isa [[Ie [_ Tail]] Rest]]]]] Ram]]].
+  exact (conj K (conj H (conj (conj E (conj St (conj Status (conj Isa
+    (conj (conj Ie (conj (or_introl eq_refl) Tail)) Rest))))) Ram))).
+Qed.
+(* A target may not contradict Entry, nor leave out what K0.2 allows, here a pending timer. *)
+Theorem target_fails step opens : ~ BoundedBoot example_profile (fun r => register_lookup mie r = Z_to_bv 64 0x80)
+  step opens /\ ~ BoundedBoot example_profile (fun r => register_lookup mip r = Z_to_bv 64 0) step opens.
+Proof.
+  destruct (some_start example_profile production example_sized matched_checked) as [I [s [H _]]]. split.
+  - intros [_ [B _]]. destruct (B None production I s H) as [r [E [_ [_ [_ [[_ [_ [_ [_ [[Off _] _]]]]] _]]]]]].
+    cbn [regs] in Off. rewrite E in Off. apply (f_equal bv_unsigned) in Off. vm_compute in Off. discriminate Off.
+  - intros [_ [B _]]. destruct (B None production I _ (pending_structural _ _ _ _ _ H)) as [r [E [Same _]]].
+    destruct (Same (R_bitvector_64 mip)) as [In|Same']; [cbn in In; intuition discriminate |].
+    rewrite E in Same'. cbn [with_word regs] in Same'. rewrite register_lookup_set in Same'.
+    apply (f_equal bv_unsigned) in Same'. vm_compute in Same'. discriminate Same'.
+Qed.
+Theorem stall_fails target step opens : ~ BoundedBoot (with_costs example_profile
   {| hardware := {| instruction_cost := 2; access_cost := 3; timer_cost := 1; delivery_cost := 4; pending_delay := 1;
-                    stall_bound := 0 |}; software := software example_costs; demand := example_demand |}) step opens.
+                    stall_bound := 0 |}; software := software example_costs; demand := example_demand |})
+  target step opens.
 Proof. intros [[_ S] _]. exact (S [] [] [] eq_refl ltac:(discriminate) eq_refl). Qed.
 
 Print Assumptions clause_refusals.
@@ -527,8 +567,11 @@ Print Assumptions early.
 Print Assumptions toy_runs.
 Print Assumptions example_boots.
 Print Assumptions some_start.
+Print Assumptions met_start.
 Print Assumptions slow_fails.
 Print Assumptions stuck_fails.
 Print Assumptions frozen_fails.
 Print Assumptions picky_fails.
+Print Assumptions pending_structural.
+Print Assumptions target_fails.
 Print Assumptions stall_fails.

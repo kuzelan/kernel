@@ -279,6 +279,31 @@ Qed.
 Theorem supported_accepted T d r : Sized T -> Supported T d ->
   exists C I, deployed (deployed_policy d) C = d /\ Accepted T (deployed_policy d) C I (handoff_of r I).
 Proof. intros S D. do 2 eexists. exact (buildable T r S d D). Qed.
+(* r with every platform register as in p, and only the entries that Entry leaves open from p's three vectors. *)
+Definition on_platform (p r : regstate) : regstate :=
+  let r' := List.fold_left (fun r g => register_set g (register_lookup g p) r) platform_registers r in
+  let r' := register_set mhpmevent (vec_init_fn 32 (fun i =>
+    vec_access_dec (register_lookup mhpmevent (if (i <? 3)%Z then p else r)) i)) r' in
+  let r' := register_set pmpcfg_n (vec_init_fn 64 (fun i =>
+    vec_access_dec (register_lookup pmpcfg_n (if (i <? 16)%Z then r else p)) i)) r' in
+  register_set pmpaddr_n (vec_init_fn 64 (fun i =>
+    vec_access_dec (register_lookup pmpaddr_n (if (i <? 16)%Z then r else p)) i)) r'.
+(* A structural state stays structural with any values of a platform in it. *)
+Theorem platform_free T v C I s p : Structural T v C I s ->
+  (forall g, In g platform_registers \/ register_lookup g (on_platform p (regs s)) = register_lookup g (regs s)) /\
+  Structural T v C I {| regs := on_platform p (regs s); board := board s; memory := memory s |}.
+Proof.
+  destruct s as [r b m]. destruct r. cbn [regs board memory]. intros H. split.
+  - intros [g|g|g|g|g|g|g|g|g|g|g|g|g|g|g|g|g|g|g|g|g|g|g|g|g|g]; destruct g;
+      first [right; reflexivity | left; cbn; tauto].
+  - destruct H as [K [H [[E [St [Status [Isa [Con [Id [[Pmp Gr] Rest]]]]]]] Ram]]].
+    split; [exact K |]. split; [exact H |]. split; [| exact Ram].
+    split; [exact E |]. split; [exact St |]. split; [exact Status |]. split; [exact Isa |]. split.
+    + destruct Con as [Ie [Ip [Tv [En [Ct [Ih Ev]]]]]]. do 6 (split; [assumption |]).
+      intros i Hi. rewrite <- (Ev i Hi). entry_cases i 32.
+    + split; [exact Id |]. split; [| exact Rest]. split; [| exact Gr].
+      intros i Hi. destruct (Pmp i Hi) as [<- <-]. entry_cases i 16.
+Qed.
 Theorem entry_envelope I s : Entry I s -> Envelope I s.
 Proof. intros [[E _] _]. exact E. Qed.
 
@@ -336,6 +361,7 @@ Print Assumptions linked_unique.
 Print Assumptions manifest_valid.
 Print Assumptions buildable.
 Print Assumptions supported_accepted.
+Print Assumptions platform_free.
 Print Assumptions entry_envelope.
 Print Assumptions user_work.
 Print Assumptions deadline_fits.

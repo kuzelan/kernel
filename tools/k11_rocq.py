@@ -16,7 +16,7 @@ THEOREMS = """
     holds_address_spec parts_apart assemble_byte assemble_holds handed_over_words loaded_byte empty_page
     loaded_entry content_short structural_exists shared_free branches mismatch_not_approved diagnostic_refused
     pad_beyond same_content fault_refused images_apart accepted_supported one_image linked_unique manifest_valid
-    buildable supported_accepted entry_envelope user_work deadline_fits approved_iff_granted
+    buildable supported_accepted platform_free entry_envelope user_work deadline_fits approved_iff_granted
     unseen_free clause_refusals idle_refused production_valid valid_refused grant_length grants_length
     value_length row_length example_sized sized_fails number_byte_injective grant_injective value_injective
     padded_equal example_faithful faithful_fails example_distinct distinct_fails example_priced priced_fails
@@ -24,7 +24,7 @@ THEOREMS = """
     linked_bytes linked_data builder_fails read_word entry_fails envelope_fails structural_fails
     example_diagnostic diagnostic_fails fault_fails example_alike alike_empty mismatch_unseen steady beats
     env_fails ticks_steady example_derived derived_fails structural_start pc_after early toy_runs example_boots
-    some_start slow_fails stuck_fails frozen_fails picky_fails stall_fails
+    some_start met_start slow_fails stuck_fails frozen_fails picky_fails pending_structural target_fails stall_fails
 """.split()
 # The production condition, put into the shared premise on grants.
 BEFORE = "Some g => fst g < 256 /\\ snd g < 256 | None"
