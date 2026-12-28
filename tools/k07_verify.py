@@ -52,6 +52,10 @@ PINS = {
 REQUIRED = {"tools/k07.py", "tools/k07_externs.py", "tools/k07_image.py", "tools/k07_verify.py",
             "tools/k08_observe.py", "tools/test_k07_image.py", "tools/test_k07_verify.py", "tools/test_k08_observe.py",
             "evidence/K0.7.md", "evidence/K0.8.md", *PINS}
+NAME, TOOLS = "k07", ("cache", "lean", "qemu")
+TRIALS = {"K0.7": "tools/k07.py", "K0.8": "tools/k07.py"}
+TESTS = ("k07_verify", "k07_image", "k08_observe")
+MATCHED = "Proof and QEMU comparison, both controls and the restored replay matched."
 # Each phase is one trial: the step it belongs to, its kind and the control it applies. The clean trial is
 # the proof and witness of both steps. The last one restores both after their controls.
 PHASES = {"proof": ("K0.7", "proof", None), "repeat": ("K0.7", "mutation", "repeat"),
@@ -72,9 +76,10 @@ EARLIER = ("user_mode_required", *k06.OBLIGATIONS)
 COMPARED = (*driver.COMPARED, "recorded_holds", "no_difference", "no_trace_difference")
 
 
-def preflight(cache, lean):
+def preflight(cache, lean, qemu):
     inputs = k06_verify.preflight(cache, lean)
     check_inputs(inputs)
+    k08_observe.k04.pin(qemu, k08_observe.QEMU)
     return inputs
 
 
@@ -210,47 +215,50 @@ def compare_all(trials):
             "exchange changed direct_reports")
 
 
-def sequence(cache, lean, qemu, run, names, summary):
-    inputs = preflight(cache, lean)
+def sequence(verifier, tools, run, names, summary):
+    """Run the named phases of a checkpoint verifier, which is this module or a later one with the same constants."""
+    inputs = verifier.preflight(*tools)
     private(run)
-    summary.update(inputs=inputs, candidate_sha256=candidate(inputs), frozen_requirement_sha256=FROZEN,
+    summary.update(inputs=inputs, candidate_sha256=candidate(inputs), frozen_requirement_sha256=verifier.FROZEN,
                    base=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-                   cache=str(cache), lean=str(lean), qemu=str(qemu), checks={}, trials={}, concurrent_build_jobs=1)
+                   tools=list(map(str, tools)), checks={}, trials={}, concurrent_build_jobs=1)
     print(f"candidate {summary['candidate_sha256']} ({len(inputs)} files)", flush=True)
-    with tempfile.TemporaryDirectory(prefix="k07-verify-") as tmp_name:
+    with tempfile.TemporaryDirectory(prefix=f"{verifier.NAME}-verify-") as tmp_name:
         tmp = Path(tmp_name).resolve()
         require(ROOT not in tmp.parents, "select a TMPDIR outside the checkout")
-        roots = storage_roots([cache.parent, lean.parent.parent, qemu.parent.parent, run.parent, tmp])
+        cache, *programs = tools
+        roots = storage_roots([cache.parent, *(program.parent.parent for program in programs), run.parent, tmp])
         summary["storage_roots"] = list(map(str, roots))
         disk_usage(roots)
         pin_log = auxiliary(run, "pins", [sys.executable, "-I", "-B", "tools/k03_pins.py", str(cache)], tmp, summary)
         require(pin_log == "K0.3 cache verified: 41 pins, SHA-256 "
                 "5a5d58f9ab0cbe148ee8b770747c26470f98d03db288199ddfddf97a952281ca\n",
                 "unexpected installed pin inventory")
-        deadline = float("inf")
+        change = None
         for name in names:
-            step, kind, control = PHASES[name]
+            step, kind, control = verifier.PHASES[name]
             summary["trials"][name] = result = {}
-            if name == "repeat":
+            if control and change is None:
                 change = time.monotonic()
-                deadline = change + 3600
-            argv = ["tools/k07.py", str(cache), str(lean), str(qemu), *(["--control", control] if control else [])]
-            run_phase(argv, run / name, kind, inputs, tmp, roots, deadline, result,
-                      lambda *trial: audit(*trial, cache, lean, qemu, control), step)
+            argv = [verifier.TRIALS[step], *map(str, tools), *(["--control", control] if control else [])]
+            run_phase(argv, run / name, kind, inputs, tmp, roots, float("inf") if change is None else change + 3600,
+                      result, lambda *trial: verifier.audit(*trial, *tools, control), step)
             save(run / (name + ".json"), result)
-        if names == tuple(PHASES):
+        if names == tuple(verifier.PHASES):
             elapsed = time.monotonic() - change
             require(elapsed < 3600, "mutation through restore wall limit")
             summary["change_through_restore_seconds"] = elapsed
-            compare_all(summary["trials"])
+            verifier.compare_all(summary["trials"])
             harness = auxiliary(run, "check", ["./dev", "check"], tmp, summary)
-            require(all(f"test_{module}." in harness for module in ("k07_verify", "k07_image", "k08_observe"))
+            require(all(f"test_{module}." in harness for module in verifier.TESTS)
                     and harness.endswith("\nOK\n"), "missing regression tests")
-            impact = auxiliary(run, "impact", ["./dev", "impact", "K0.7"], tmp, summary)
-            require(impact.startswith("K0.7, K0.8, ") and "K7.11" in impact, "incomplete roadmap impact")
-            for step in ("K0.7", "K0.8"):
+            steps = list(verifier.TRIALS)
+            impact = auxiliary(run, "impact", ["./dev", "impact", steps[0]], tmp, summary)
+            require(impact.startswith("".join(step + ", " for step in steps)) and "K7.11" in impact,
+                    "incomplete roadmap impact")
+            for step in steps:
                 metrics = auxiliary(run, f"metrics-{step}", ["./dev", "metrics", step], tmp, summary)
-                for kind in {kind for owner, kind, _ in PHASES.values() if owner == step}:
+                for kind in {kind for owner, kind, _ in verifier.PHASES.values() if owner == step}:
                     outcome = "nonzero" if kind == "mutation" else "zero"
                     count = single(rf"^{kind} {outcome} count=(\d+) total_seconds=[\d.]+$", metrics)
                     require(int(count) > 0, f"missing local metrics {step} {kind}")
@@ -260,41 +268,40 @@ def sequence(cache, lean, qemu, run, names, summary):
         require(0 < summary["verifier_rss_bytes"] < RSS_LIMIT, "verifier RSS")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("cache", type=Path)
-    parser.add_argument("lean", type=Path)
-    parser.add_argument("qemu", type=Path)
-    parser.add_argument("--phase", choices=PHASES, help="run and audit this one trial, without any other check")
+def main(verifier):
+    parser = argparse.ArgumentParser(description=verifier.__doc__)
+    for tool in verifier.TOOLS:
+        parser.add_argument(tool, type=Path)
+    parser.add_argument("--phase", choices=verifier.PHASES, help="run and audit this one trial, without any other check")
     args = parser.parse_args()
-    names = (args.phase,) if args.phase else tuple(PHASES)
+    names = (args.phase,) if args.phase else tuple(verifier.PHASES)
+    tools = [getattr(args, tool) for tool in verifier.TOOLS]
     os.umask(0o077)
-    preflight(args.cache, args.lean)
-    k08_observe.k04.pin(args.qemu, k08_observe.QEMU)
-    prefix = f"phase-k07-{args.phase}-" if args.phase else "verify-k07-"
+    verifier.preflight(*tools)
+    prefix = f"phase-{verifier.NAME}-{args.phase}-" if args.phase else f"verify-{verifier.NAME}-"
     archive = Path(tempfile.mkdtemp(prefix=prefix, dir=ROOT / ".evidence"))
     print(f"evidence {archive}", flush=True)
-    summary = dict(schema="k07-k08-verification-v1", status="incomplete", trial_kinds=names)
+    summary = dict(schema=f"{verifier.NAME}-checkpoint-verification-v1", status="incomplete", trial_kinds=names)
     if not args.phase:
-        summary["obligations"] = {"witness": "proof", "proof": "proof", "K0.7 control": "repeat",
-                                  "K0.8 control": "exchange", "restore": "restore", "replay": "restore"}
+        summary["obligations"] = {"witness": "proof", "proof": "proof", "restore": "restore", "replay": "restore",
+                                  **{f"{step} control {name}": name
+                                     for name, (step, _, control) in verifier.PHASES.items() if control}}
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, k03.interrupted)
     try:
-        sequence(args.cache, args.lean, args.qemu, archive, names, summary)
+        sequence(verifier, tools, archive, names, summary)
         summary["status"] = "one trial matched" if args.phase else "matched"
     except (Exception, KeyboardInterrupt) as exc:
         summary.update(status="failed", error=f"{type(exc).__name__}: {exc}")
         raise
     finally:
         save(archive / "summary.json", summary)
-    print(f"One {args.phase} trial matched. This is not a full replay." if args.phase else
-          "Proof and QEMU comparison, both controls and the restored replay matched.")
+    print(f"One {args.phase} trial matched. This is not a full replay." if args.phase else verifier.MATCHED)
     print(archive / "summary.json", digest(archive / "summary.json"))
 
 
 if __name__ == "__main__":
     try:
-        main()
+        main(sys.modules[__name__])
     except (Exception, KeyboardInterrupt) as exc:
         sys.exit(f"K0.7-K0.8 verification failed: {exc}")
