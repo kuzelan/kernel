@@ -11,15 +11,17 @@ from k05_verify import resources
 from k06_verify import stages
 import k11 as driver
 
-FROZEN = {"docs/k11-spec.md": "1e43d6245735c3eb717fdc4d3fcec5aba0dca4451a45810cda5bb1abbf0ca070"}
+FROZEN = {"docs/k11-spec.md": "08d2befd5a6e666dfebe3f85149f349c1ebd2d2fdbe5321bb701a7c38bb52b8a"}
 PINS = {
     **FROZEN,
     "proof/k01/Authority.lean": "350b2e531dc70f53397f2c932bea798ea8791bbc315049c73ae4b84b666201de",
     "proof/k02/Profile.lean": "e2b399300c714bac63ae2c631da5c8b70bc8aa29d799d37159efeacbaacf592f",
-    "proof/k11/Shared.lean": "147ac12c8cf8a16d1d805440e117ba60e9b204844cad737e1f2ca5fae023e8f4",
-    "proof/k11/Facts.lean": "cdf0ea3d783f1241ddf4d6969398f0605b939f6b7f60cff9b33f802174cd98e6",
+    "proof/k11/Shared.lean": "9a6805e1b331a4d82b05acc87ead60fc668561b4e875351cadb99a5417b2fe69",
+    "proof/k11/Facts.lean": "0e16ff3b7b8cfd2d11c0a09d1e8d94ad5648d7dce03fc810119bb5160b55a6f5",
 }
 REQUIRED = {"tools/k11.py", "tools/k11_verify.py", "tools/test_k11_verify.py", "evidence/K0.11.md", *PINS}
+# The output for K0.1 and K0.2, which come first in the checked file.
+EARLIER = "57ed642c366b77406578d98d94cf823adfbbea9c2f39925c04fb101d0bd7790c"
 # Every theorem of K0.11 with the axioms of Lean that it uses.
 AXIOMS = {
     "": """
@@ -32,9 +34,10 @@ AXIOMS = {
         found_inside page_large pad_beyond same_content fault_refused images_apart approved_iff_granted
         unseen_free Example.refused Example.valid Example.valid_refused Example.sized_fails
         Example.faithful_fails Example.distinct Example.distinct_fails Example.supported
-        Example.supported_fails Example.nonempty Example.entry_fails Example.envelope_fails
-        Example.structural_fails Example.diagnostic_fails Example.alike Example.alike_empty Example.steady
-        Example.env_fails Example.derived_fails Example.beats Example.boots Example.stall_fails""",
+        Example.supported_fails Example.nonempty Example.nonempty_fails Example.entry_fails
+        Example.envelope_fails Example.structural_fails Example.diagnostic_fails Example.alike
+        Example.alike_empty Example.steady Example.env_fails Example.derived_fails
+        Example.beats Example.boots Example.stall_fails""",
     "propext, Quot.sound": """
         apart assemble_byte assemble_holds loaded_entry same_bytes linked_unique four_code four_input
         four_byte user_work deadline_fits Example.sized Example.grant_injective Example.value_injective
@@ -60,18 +63,21 @@ def reports(output):
 
 
 def semantics(output, control, text):
-    """What Lean printed. The earlier steps print the same lines in every trial."""
+    """What Lean printed: the fixed lines of the earlier steps and one report for each theorem, nothing else."""
     known = {name: axioms for axioms, group in AXIOMS.items() for name in group.split()}
     own = "".join(Path(name).read_text() for name in (driver.SHARED, driver.FACTS))
     proved = re.findall(r"^theorem (?:Example\.)?(\S+)", own, re.M)
     require(sorted(proved) == sorted(name.removeprefix("Example.") for name in known), "theorem without a report")
     earlier = output[:output.index("'K11.")]
+    require(sha(earlier.encode()) == EARLIER, "changed K0.1 or K0.2 output")
     if control:
         accepted = "'K11.matched_checked' depends on axioms: [propext]\n"
         require(output == earlier + accepted + driver.rejection(text), "expected only the grant part to fail")
         known = {"matched_checked": "propext"}
-    require(reports(output) == known and "error" not in (earlier if control else output), "changed Lean output")
-    return dict(earlier=sha(earlier.encode()), axioms=known)
+    else:
+        require(output.count("\n", len(earlier)) == len(known), "unexpected Lean output")
+    require(reports(output) == known, "changed axiom reports")
+    return dict(axioms=known)
 
 
 def audit(run, data, tmp, supervision, cache, lean, control):
@@ -97,7 +103,7 @@ def compare_all(trials):
     clean, control, restore = (trials[name] for name in ("proof", "match", "restore"))
     require(len({trial["workdir"] for trial in (clean, control, restore)}) == 3, "reused trial copy")
     for trial in (control, restore):
-        for key in ("candidate_sha256", "packet_sha256", "earlier"):
+        for key in ("candidate_sha256", "packet_sha256"):
             require(trial[key] == clean[key], "changed " + key)
     require(restore["identities"] == clean["identities"] and restore["axioms"] == clean["axioms"]
             and restore["stages"][0]["sha256"] == clean["stages"][0]["sha256"], "restore differs from the clean trial")

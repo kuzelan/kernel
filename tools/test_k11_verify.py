@@ -4,10 +4,11 @@ from copy import deepcopy
 from pathlib import Path
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import k11_verify as verifier
-from k11_verify import driver
+from k11_verify import driver, sha
 
 EARLIER = "missing mie result=K02.Result.insufficient\n'K02.entry_exact' does not depend on any axioms\n"
 
@@ -27,9 +28,10 @@ def judge(text, control=None):
     return verifier.semantics(text, control, driver.source(control))
 
 
+@mock.patch.object(verifier, "EARLIER", sha(EARLIER.encode()))
 class Output(unittest.TestCase):
     def test_accepted(self):
-        self.assertEqual(len(judge(output())["axioms"]), 92)
+        self.assertEqual(len(judge(output())["axioms"]), 93)
         self.assertEqual(judge(output("match"), "match")["axioms"], {"matched_checked": "propext"})
 
     def test_clean_changes(self):
@@ -43,7 +45,8 @@ class Output(unittest.TestCase):
             self.assertEqual(good.count(before), 1)
             with self.assertRaises(ValueError):
                 judge(good.replace(before, after))
-        for text in (output("match"), good + driver.rejection(driver.source("match")), "error: x\n" + good):
+        for text in (output("match"), good + driver.rejection(driver.source("match")), "x\n" + good,
+                     good.replace("'K11.", "x\n'K11.", 1), good + "x\n"):
             with self.assertRaises(ValueError):
                 judge(text)
 
@@ -83,14 +86,14 @@ class Source(unittest.TestCase):
 
 class Comparison(unittest.TestCase):
     def test_trials(self):
-        trial = dict(candidate_sha256="c", packet_sha256="p", earlier="e", axioms={"a": ""},
+        trial = dict(candidate_sha256="c", packet_sha256="p", axioms={"a": ""},
                      identities={"Checked": "1"}, stages=[{"sha256": "o"}])
         trials = {name: deepcopy(trial) | {"workdir": name} for name in ("proof", "match", "restore")}
         trials["match"].update(identities={"Checked": "2"}, axioms={})
         verifier.compare_all(trials)
         for name, change in [("restore", {"workdir": "proof"}), ("restore", {"candidate_sha256": "d"}),
                              ("match", {"candidate_sha256": "d"}), ("match", {"packet_sha256": "q"}),
-                             ("match", {"earlier": "f"}), ("match", {"identities": {"Checked": "1"}}),
+                             ("match", {"identities": {"Checked": "1"}}),
                              ("restore", {"identities": {"Checked": "2"}}), ("restore", {"axioms": {}}),
                              ("restore", {"stages": [{"sha256": "x"}]})]:
             with self.assertRaises(ValueError):

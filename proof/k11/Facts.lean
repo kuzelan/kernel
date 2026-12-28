@@ -20,22 +20,23 @@ theorem formed {t : Table} (h : GrantsFormed t) (x : Client) (k : ReadKey) (g : 
 theorem accepted_split (T : Profile) (P : Policy) (C : Candidate) (I : Image) (s : State) :
     Accepted T P C I s ↔ Structural T none C I s ∧ Agrees P C := by
   constructor
-  · rintro ⟨⟨checked, grants, store⟩, linked, entry⟩
-    refine ⟨⟨checked, ?_, entry⟩, grants, store⟩
+  · rintro ⟨⟨checked, grants, store, data⟩, linked, entry⟩
+    refine ⟨⟨checked, ?_, entry⟩, grants, store, data⟩
     rw [grants, store]; exact linked
-  · rintro ⟨⟨checked, holds, entry⟩, grants, store⟩
-    refine ⟨⟨checked, grants, store⟩, ?_, entry⟩
+  · rintro ⟨⟨checked, holds, entry⟩, grants, store, data⟩
+    refine ⟨⟨checked, grants, store, data⟩, ?_, entry⟩
     rw [grants, store] at holds; exact holds
 
 theorem diagnostic_split (T : Profile) (case : Case) (P : Policy) (C : Candidate) (I : Image)
     (s : State) : Diagnostic T case P C I s ↔
-      Structural T none C I s ∧ C.grants = case.change P.table ∧ C.store = P.store := by
+      Structural T none C I s ∧ C.grants = case.change P.table ∧ C.store = P.store ∧
+        SameData P C.program := by
   constructor
-  · rintro ⟨checked, grants, store, holds, entry⟩
-    refine ⟨⟨checked, ?_, entry⟩, grants, store⟩
+  · rintro ⟨checked, grants, store, data, holds, entry⟩
+    refine ⟨⟨checked, ?_, entry⟩, grants, store, data⟩
     rw [store]; exact holds
-  · rintro ⟨⟨checked, holds, entry⟩, grants, store⟩
-    refine ⟨checked, grants, store, ?_, entry⟩
+  · rintro ⟨⟨checked, holds, entry⟩, grants, store, data⟩
+    refine ⟨checked, grants, store, data, ?_, entry⟩
     rw [store] at holds; exact holds
 
 theorem fault_split (T : Profile) (case : Fault) (C : Candidate) (I : Image) (s : State) :
@@ -215,7 +216,7 @@ theorem images_apart {T : Profile} (faithful : Faithful T) {case : Case} {P P' :
     (diagnostic : Diagnostic T case P' C' I s') : C.layout ≠ C'.layout := by
   intro same
   have ⟨_, linked, _⟩ := accepted
-  have ⟨checked, grants, _, holds, _⟩ := diagnostic
+  have ⟨checked, grants, _, _, holds, _⟩ := diagnostic
   rw [← same] at holds
   have tables := faithful.2 _ _ (table_formed P) checked.2.2.2.2.2
     fun j => same_content linked holds .grants j
@@ -226,7 +227,7 @@ theorem images_apart {T : Profile} (faithful : Faithful T) {case : Case} {P P' :
 theorem accepted_supported {T : Profile} {P : Policy} {C : Candidate} {I : Image} {s : State}
     (h : Accepted T P C I s) : Supported T (deployed P C) :=
   have checked := h.1.1
-  ⟨checked.2.2.2.1, checked.2.2.2.2.1, checked.2.2.1⟩
+  ⟨checked.2.2.2.1, checked.2.2.2.2.1, checked.2.2.1, h.1.2.2.2⟩
 
 -- An image is determined by its manifest and policy.
 theorem same_bytes {T : Profile} {P : Policy} {C : Candidate} {I I' : Image}
@@ -271,7 +272,8 @@ def Deployment.build (T : Profile) (d : Deployment) : Candidate × Image :=
 
 theorem candidate_valid {T : Profile} {d : Deployment} (h : Supported T d) :
     Valid T d.policy (d.candidate T) :=
-  ⟨⟨⟨rfl, rfl, fun _ _ _ _ _ _ => rfl⟩, rfl, h.2.2, h.1, h.2.1, table_formed d.policy⟩, rfl, rfl⟩
+  ⟨⟨⟨rfl, rfl, fun _ _ _ _ _ _ => rfl⟩, rfl, h.2.2.1, h.1, h.2.1, table_formed d.policy⟩, rfl, rfl,
+    h.2.2.2⟩
 
 theorem buildable {T : Profile} (sized : Sized T) : Buildable T (Deployment.build T) loaded :=
   fun _ h => have valid := candidate_valid h
@@ -444,16 +446,18 @@ theorem refused : [
 theorem idle_refused : ¬ BudgetOK { costs with demand := { costs.demand with user := 0 } }
     production.slots := by decide
 
-theorem valid : Valid profile policy production := ⟨matched_checked, rfl, rfl⟩
+theorem valid : Valid profile policy production := ⟨matched_checked, rfl, rfl, fun _ => rfl⟩
 
 theorem valid_refused :
     ¬ Valid profile { policy with a2 := false } production ∧
     ¬ Valid profile { policy with store := fun x k =>
       if x = .A ∧ k = 0 then none else policy.store x k } production ∧
+    ¬ Valid profile { policy with data := fun _ => [] } production ∧
     ∀ P, ¬ Valid profile P (regrant .B .two (1, 2)) := by
-  refine ⟨fun h => ?_, fun h => ?_, fun P h => ?_⟩
+  refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun P h => ?_⟩
   · exact absurd (congrFun (congrFun h.2.1 .A) .two) (by decide)
-  · exact absurd (congrFun (congrFun h.2.2 .A) 0) (by decide)
+  · exact absurd (congrFun (congrFun h.2.2.1 .A) 0) (by decide)
+  · exact absurd (h.2.2.2 .A) (by decide)
   · exact absurd (congrFun (congrFun h.2.1 .B) .two) (show some (1, 2) ≠ none by decide)
 
 -- The obligations hold for the example profile, and each can fail.
@@ -589,12 +593,18 @@ def trapPaths (n : Nat) : Routine → List Event → Prop
 def deployment : Deployment := deployed policy production
 
 theorem supported : Supported profile deployment :=
-  ⟨matched_checked.2.2.2.1, matched_checked.2.2.2.2.1, matched_checked.2.2.1⟩
+  ⟨matched_checked.2.2.2.1, matched_checked.2.2.2.2.1, matched_checked.2.2.1, fun _ => rfl⟩
 
-theorem supported_fails : ¬ Supported profile { deployment with slots := (slot .A 63).slots } :=
-  fun h => absurd h.2.2 (by decide)
+theorem supported_fails : ¬ Supported profile { deployment with slots := (slot .A 63).slots } ∧
+    ¬ Supported profile { deployment with policy := { policy with data := fun _ => [] } } :=
+  ⟨fun h => absurd h.2.2.1 (by decide), fun h => absurd (h.2.2.2 .A) (by decide)⟩
 
 theorem nonempty : Nonempty profile := ⟨_, supported⟩
+
+-- Without user work no deployment is supported at all.
+theorem nonempty_fails :
+    ¬ Nonempty { profile with costs := { costs with demand := { costs.demand with user := 0 } } } :=
+  fun ⟨_, h⟩ => absurd h.2.2.1.1 (by decide)
 
 theorem ids : EnoughIds (fun _ => 2) (fun _ => 2) ∧ ¬ EnoughIds (fun _ => 1) (fun _ => 0) ∧
     ¬ EnoughIds (fun _ => 2) (fun _ => 3) := by decide
@@ -870,6 +880,7 @@ end Example
 #print axioms Example.supported
 #print axioms Example.supported_fails
 #print axioms Example.nonempty
+#print axioms Example.nonempty_fails
 #print axioms Example.ids
 #print axioms Example.poked
 #print axioms Example.linked_fails

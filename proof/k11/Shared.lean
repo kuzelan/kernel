@@ -35,12 +35,14 @@ abbrev Store := Client → Fin 3 → Option UInt32
 -- A candidate can write down any pair (tenant, key), matching or not.
 abbrev Table := Client → ReadKey → Option (Nat × Nat)
 
--- The reviewed intent. It has no way to say (B,2) or a mismatched pair.
+-- The reviewed intent: the grants, the store and each client's initial data.
+-- It has no way to say (B,2) or a mismatched pair.
 structure Policy where
   a0 : Bool
   a2 : Bool
   b0 : Bool
   store : Store
+  data : Client → Bytes
 
 def Policy.approves (P : Policy) : Client → ReadKey → Bool
   | .A, .zero => P.a0
@@ -229,7 +231,7 @@ abbrev Loadable (L : Layout) (program : Client → Program) : Prop :=
     (program x).code.length ≤ L.size (.code x.role) ∧
     (program x).data.length ≤ L.size (.data x.role) ∧
     (program x).entry % 4 = 0 ∧ L.start (.code x.role) ≤ (program x).entry ∧
-    (program x).entry < L.start (.code x.role) + (program x).code.length
+    (program x).entry + 4 ≤ L.start (.code x.role) + (program x).code.length
 
 -- The shared premise on grants. It must not compare a grant with its request.
 abbrev GrantsFormed (t : Table) : Prop :=
@@ -240,7 +242,11 @@ abbrev Checked (T : Profile) (C : Candidate) : Prop :=
   Shape C ∧ C.revision = T.revision ∧ BudgetOK T.costs C.slots ∧ Fits T.footprint C.layout ∧
   Loadable C.layout C.program ∧ GrantsFormed C.grants
 
-def Agrees (P : Policy) (C : Candidate) : Prop := C.grants = P.table ∧ C.store = P.store
+-- Client code is not compared: any that fits is allowed.
+def SameData (P : Policy) (program : Client → Program) : Prop := ∀ x, (program x).data = P.data x
+
+def Agrees (P : Policy) (C : Candidate) : Prop :=
+  C.grants = P.table ∧ C.store = P.store ∧ SameData P C.program
 
 def Valid (T : Profile) (P : Policy) (C : Candidate) : Prop := Checked T C ∧ Agrees P C
 
@@ -319,7 +325,7 @@ def Case.change (case : Case) (t : Table) : Table := fun x k =>
 
 def Diagnostic (T : Profile) (case : Case) (P : Policy) (C : Candidate) (I : Image) (s : State) :
     Prop :=
-  Checked T C ∧ C.grants = case.change P.table ∧ C.store = P.store ∧
+  Checked T C ∧ C.grants = case.change P.table ∧ C.store = P.store ∧ SameData P C.program ∧
   Holds C.layout (content T none C P.store C.grants) I ∧ Entry I s
 
 def FaultFixture (T : Profile) (case : Fault) (C : Candidate) (I : Image) (s : State) : Prop :=
@@ -333,7 +339,8 @@ structure Deployment where
   program : Client → Program
 
 def Supported (T : Profile) (d : Deployment) : Prop :=
-  Fits T.footprint d.layout ∧ Loadable d.layout d.program ∧ BudgetOK T.costs d.slots
+  Fits T.footprint d.layout ∧ Loadable d.layout d.program ∧ BudgetOK T.costs d.slots ∧
+  SameData d.policy d.program
 
 def deployed (P : Policy) (C : Candidate) : Deployment :=
   ⟨P, C.layout, C.phase, C.slots, C.program⟩
@@ -454,6 +461,7 @@ def policy : Policy where
   store
     | .A, k => some (10 + k.val.toUInt32)
     | .B, _ => none
+  data x := (program x).data
 
 def production : Candidate where
   revision := 1

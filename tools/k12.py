@@ -87,7 +87,7 @@ def observations(output, control):
     for n, (seen, row) in enumerate(zip(printed, wanted, strict=True)):
         for key, found, value in zip(FIELDS, seen, row):
             require(found == value, f"load {n} {key}: {found} != {value}")
-        require(seen[width:] == row[width:], f"load {n} reads: {seen[width:]} != {row[width:]}")
+        require(seen == row, f"load {n} reads: {seen[width:]} != {row[width:]}")  # also a row that is cut short
         results.append(dict(zip(FIELDS, seen), reads=[seen[i:i + 3] for i in range(width, len(seen), 3)]))
     return results
 

@@ -107,6 +107,8 @@ class Observations(unittest.TestCase):
                 (reads(early, lambda r: [base + 4092, 4, 0]), f"load {early} reads"),
                 (reads(split, lambda r: r[:1] + [8] + r[2:]), f"load {split} reads"),  # a wrong piece size
                 (reads(split, lambda r: r[3:] + r[:3]), f"load {split} reads"),  # highest address first
+                (lambda rows: [[] if i == early else row for i, row in enumerate(rows)], f"load {early} reads"),
+                (lambda rows: [row[:-1] if i == early else row for i, row in enumerate(rows)], f"load {early} reads"),
                 (lambda rows: rows[:7] + rows[8:], "missing or unexpected load"),
                 (lambda rows: [*rows[:7], *rows[6:]], "missing or unexpected load"),
             ):
@@ -315,7 +317,7 @@ class Trials(unittest.TestCase):
 class Sequence(unittest.TestCase):
     """The whole checkpoint with synthetic trials, so that nothing after the last trial is run there first."""
 
-    def run_all(self, seconds):
+    def run_all(self, seconds, late=None):
         clock, deadlines, summary = [0.0], {}, {}
         _, trials = all_trials(self)
 
@@ -327,6 +329,8 @@ class Sequence(unittest.TestCase):
             self.assertEqual(argv, [verifier.TRIALS[step], "cache", "lean", *options])
             deadlines[phase] = deadline
             clock[0] += seconds
+            if phase == late:
+                raise ValueError(phase + " wall limit")
             result.update(trials[phase])
 
         def auxiliary(run, name, argv, tmp, summary):
@@ -357,6 +361,9 @@ class Sequence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "mutation through restore wall limit"):
             self.run_all(720)
         self.assertEqual(self.summary["change_through_restore_seconds"], 3600)
+        with self.assertRaisesRegex(ValueError, "vector wall limit"):
+            self.run_all(1300, "vector")
+        self.assertEqual(self.summary["change_through_restore_seconds"], 3900)
 
 
 class Evidence(unittest.TestCase):
