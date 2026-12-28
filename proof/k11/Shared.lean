@@ -242,11 +242,11 @@ abbrev Checked (T : Profile) (C : Candidate) : Prop :=
   Shape C ∧ C.revision = T.revision ∧ BudgetOK T.costs C.slots ∧ Fits T.footprint C.layout ∧
   Loadable C.layout C.program ∧ GrantsFormed C.grants
 
--- Client code is not compared: any that fits is allowed.
-def SameData (P : Policy) (program : Client → Program) : Prop := ∀ x, (program x).data = P.data x
+def initial (program : Client → Program) : Client → Bytes := fun x => (program x).data
 
+-- A policy fixes no client code, entry address, layout, phase or slot length.
 def Agrees (P : Policy) (C : Candidate) : Prop :=
-  C.grants = P.table ∧ C.store = P.store ∧ SameData P C.program
+  C.grants = P.table ∧ C.store = P.store ∧ initial C.program = P.data
 
 def Valid (T : Profile) (P : Policy) (C : Candidate) : Prop := Checked T C ∧ Agrees P C
 
@@ -255,7 +255,8 @@ structure Image where
   byte : Nat → Option UInt8
   page : K02.Region → Nat
 
-def content (T : Profile) (v : Option Fault) (C : Candidate) (D : Store) (G : Table) : Part → Bytes
+def content (T : Profile) (v : Option Fault) (C : Candidate) (D : Store) (G : Table)
+    (data : Client → Bytes) : Part → Bytes
   | .boot => T.boot C.layout
   | .text => T.text C.layout
   | .fixed => T.fixed C.layout
@@ -266,8 +267,8 @@ def content (T : Profile) (v : Option Fault) (C : Candidate) (D : Store) (G : Ta
   | .code .A => (C.program .A).code
   | .code .B => (C.program .B).code
   | .code .S => T.service v C.layout
-  | .data .A => (C.program .A).data
-  | .data .B => (C.program .B).data
+  | .data .A => data .A
+  | .data .B => data .B
 
 -- A part holds its content, then zeros.
 def pad (l : Bytes) (j : Nat) : UInt8 := l.getD j 0
@@ -278,9 +279,9 @@ def Holds (L : Layout) (bytes : Part → Bytes) (I : Image) : Prop :=
   (∀ a b, I.byte a = some b → ∃ p, L.inside p a) ∧
   ∀ r, I.page r = L.start (.page r)
 
--- Stores and grants come from the policy here, and from C in Structural.
+-- Store, grants and initial data come from the policy here, and from C in Structural.
 def Linked (T : Profile) (P : Policy) (C : Candidate) (I : Image) : Prop :=
-  Holds C.layout (content T none C P.store P.table) I
+  Holds C.layout (content T none C P.store P.table P.data) I
 
 -- K0.2's registers and device fields, with all of RAM. The memory field
 -- inside regs is unused, since view replaces it. K0.2's four access flags
@@ -305,7 +306,7 @@ def Accepted (T : Profile) (P : Policy) (C : Candidate) (I : Image) (s : State) 
   Valid T P C ∧ Linked T P C I ∧ Entry I s
 
 def Structural (T : Profile) (v : Option Fault) (C : Candidate) (I : Image) (s : State) : Prop :=
-  Checked T C ∧ Holds C.layout (content T v C C.store C.grants) I ∧ Entry I s
+  Checked T C ∧ Holds C.layout (content T v C C.store C.grants (initial C.program)) I ∧ Entry I s
 
 -- Read-matrix cases 6 and 7. One slot of A gets a well-formed grant for A's other key.
 inductive Case where
@@ -325,11 +326,12 @@ def Case.change (case : Case) (t : Table) : Table := fun x k =>
 
 def Diagnostic (T : Profile) (case : Case) (P : Policy) (C : Candidate) (I : Image) (s : State) :
     Prop :=
-  Checked T C ∧ C.grants = case.change P.table ∧ C.store = P.store ∧ SameData P C.program ∧
-  Holds C.layout (content T none C P.store C.grants) I ∧ Entry I s
+  Checked T C ∧ C.grants = case.change P.table ∧ C.store = P.store ∧ initial C.program = P.data ∧
+  Holds C.layout (content T none C P.store C.grants P.data) I ∧ Entry I s
 
 def FaultFixture (T : Profile) (case : Fault) (C : Candidate) (I : Image) (s : State) : Prop :=
-  (∃ P, Valid T P C) ∧ Holds C.layout (content T (some case) C C.store C.grants) I ∧ Entry I s
+  (∃ P, Valid T P C) ∧
+  Holds C.layout (content T (some case) C C.store C.grants (initial C.program)) I ∧ Entry I s
 
 structure Deployment where
   policy : Policy
@@ -340,7 +342,7 @@ structure Deployment where
 
 def Supported (T : Profile) (d : Deployment) : Prop :=
   Fits T.footprint d.layout ∧ Loadable d.layout d.program ∧ BudgetOK T.costs d.slots ∧
-  SameData d.policy d.program
+  initial d.program = d.policy.data
 
 def deployed (P : Policy) (C : Candidate) : Deployment :=
   ⟨P, C.layout, C.phase, C.slots, C.program⟩
@@ -354,7 +356,7 @@ def Alike (t : Table) (x : Client) (D D' : Store) : Prop :=
 -- Obligations of later rows.
 def Sized (T : Profile) : Prop := ∀ v C, Checked T C → ∀ p,
   (∀ x : Client, p ≠ .code x.role ∧ p ≠ .data x.role) →
-  (content T v C C.store C.grants p).length ≤ T.footprint.need p
+  (content T v C C.store C.grants (initial C.program) p).length ≤ T.footprint.need p
 
 def Faithful (T : Profile) : Prop :=
   (∀ D D', (∀ j, pad (T.storeBytes D) j = pad (T.storeBytes D') j) → D = D') ∧
@@ -461,7 +463,7 @@ def policy : Policy where
   store
     | .A, k => some (10 + k.val.toUInt32)
     | .B, _ => none
-  data x := (program x).data
+  data := initial program
 
 def production : Candidate where
   revision := 1

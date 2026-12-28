@@ -31,7 +31,7 @@ def judge(text, control=None):
 @mock.patch.object(verifier, "EARLIER", sha(EARLIER.encode()))
 class Output(unittest.TestCase):
     def test_accepted(self):
-        self.assertEqual(len(judge(output())["axioms"]), 93)
+        self.assertEqual(len(judge(output())["axioms"]), 94)
         self.assertEqual(judge(output("match"), "match")["axioms"], {"matched_checked": "propext"})
 
     def test_clean_changes(self):
@@ -46,7 +46,7 @@ class Output(unittest.TestCase):
             with self.assertRaises(ValueError):
                 judge(good.replace(before, after))
         for text in (output("match"), good + driver.rejection(driver.source("match")), "x\n" + good,
-                     good.replace("'K11.", "x\n'K11.", 1), good + "x\n"):
+                     good.replace("'K11.", "x\n'K11.", 1), good + "x\n", good + "x"):
             with self.assertRaises(ValueError):
                 judge(text)
 

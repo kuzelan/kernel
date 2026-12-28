@@ -107,8 +107,8 @@ class Observations(unittest.TestCase):
                 (reads(early, lambda r: [base + 4092, 4, 0]), f"load {early} reads"),
                 (reads(split, lambda r: r[:1] + [8] + r[2:]), f"load {split} reads"),  # a wrong piece size
                 (reads(split, lambda r: r[3:] + r[:3]), f"load {split} reads"),  # highest address first
-                (lambda rows: [[] if i == early else row for i, row in enumerate(rows)], f"load {early} reads"),
-                (lambda rows: [row[:-1] if i == early else row for i, row in enumerate(rows)], f"load {early} reads"),
+                *((lambda rows, n=n: [row[:n] if i == early else row for i, row in enumerate(rows)],
+                   f"load {early} has only {n} fields") for n in (0, WIDTH - 1)),
                 (lambda rows: rows[:7] + rows[8:], "missing or unexpected load"),
                 (lambda rows: [*rows[:7], *rows[6:]], "missing or unexpected load"),
             ):
@@ -186,7 +186,7 @@ def start(test, control):
 
 def all_trials(test):
     """All phases. K0.11's own tests cover the content of its three."""
-    lean = dict(candidate_sha256="same", packet_sha256="p", earlier="e", axioms={}, stages=[{"sha256": "o"}])
+    lean = dict(candidate_sha256="same", packet_sha256="p", axioms={}, stages=[{"sha256": "o"}])
     trials = {phase: lean | {"workdir": phase, "identities": {"Checked": phase == "match"}}
               for phase, (step, _, _) in verifier.PHASES.items() if step == "K0.11"}
     cases = {control: start(test, control) for control in CONTROLS}

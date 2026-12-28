@@ -22,22 +22,22 @@ theorem accepted_split (T : Profile) (P : Policy) (C : Candidate) (I : Image) (s
   constructor
   · rintro ⟨⟨checked, grants, store, data⟩, linked, entry⟩
     refine ⟨⟨checked, ?_, entry⟩, grants, store, data⟩
-    rw [grants, store]; exact linked
+    rw [grants, store, data]; exact linked
   · rintro ⟨⟨checked, holds, entry⟩, grants, store, data⟩
     refine ⟨⟨checked, grants, store, data⟩, ?_, entry⟩
-    rw [grants, store] at holds; exact holds
+    rw [grants, store, data] at holds; exact holds
 
 theorem diagnostic_split (T : Profile) (case : Case) (P : Policy) (C : Candidate) (I : Image)
     (s : State) : Diagnostic T case P C I s ↔
       Structural T none C I s ∧ C.grants = case.change P.table ∧ C.store = P.store ∧
-        SameData P C.program := by
+        initial C.program = P.data := by
   constructor
   · rintro ⟨checked, grants, store, data, holds, entry⟩
     refine ⟨⟨checked, ?_, entry⟩, grants, store, data⟩
-    rw [store]; exact holds
+    rw [store, data]; exact holds
   · rintro ⟨⟨checked, holds, entry⟩, grants, store, data⟩
     refine ⟨checked, grants, store, data, ?_, entry⟩
-    rw [store] at holds; exact holds
+    rw [store, data] at holds; exact holds
 
 theorem fault_split (T : Profile) (case : Fault) (C : Candidate) (I : Image) (s : State) :
     FaultFixture T case C I s ↔ Structural T (some case) C I s ∧ ∃ P, Agrees P C := by
@@ -136,7 +136,8 @@ theorem loaded_entry {f : Footprint} {L : Layout} (fits : Fits f L) {bytes : Par
   exact (K02.admissible w).2
 
 theorem content_short {T : Profile} (sized : Sized T) {C : Candidate} (h : Checked T C)
-    (v : Option Fault) (p : Part) : (content T v C C.store C.grants p).length ≤ C.layout.size p := by
+    (v : Option Fault) (p : Part) : (content T v C C.store C.grants (initial C.program) p).length ≤
+      C.layout.size p := by
   by_cases own : ∀ x : Client, p ≠ .code x.role ∧ p ≠ .data x.role
   · exact Nat.le_trans (sized v C h p own) (h.2.2.2.1.2.1 p p.mem_all).1
   · have load := h.2.2.2.2.1
@@ -154,7 +155,7 @@ theorem content_short {T : Profile} (sized : Sized T) {C : Candidate} (h : Check
     | _ => exact absurd (fun x => by cases x <;> decide) own
 
 theorem structural_exists {T : Profile} (sized : Sized T) {C : Candidate} (h : Checked T C)
-    (v : Option Fault) : let I := assemble C.layout (content T v C C.store C.grants)
+    (v : Option Fault) : let I := assemble C.layout (content T v C C.store C.grants (initial C.program))
     Structural T v C I (loaded I) :=
   have fits := h.2.2.2.1
   have holds := assemble_holds fits _ (content_short sized h v)
@@ -268,7 +269,7 @@ def Deployment.candidate (T : Profile) (d : Deployment) : Candidate where
 
 def Deployment.build (T : Profile) (d : Deployment) : Candidate × Image :=
   let C := d.candidate T
-  (C, assemble C.layout (content T none C C.store C.grants))
+  (C, assemble C.layout (content T none C C.store C.grants (initial C.program)))
 
 theorem candidate_valid {T : Profile} {d : Deployment} (h : Supported T d) :
     Valid T d.policy (d.candidate T) :=
@@ -426,6 +427,7 @@ theorem refused : [
     { production with layout := resize (.data .S) 4 },
     reprogram .A { program .A with code := (program .A).code ++ [0] },
     reprogram .B { program .B with entry := layout.start (.code .B) + 4 },
+    reprogram .B { program .B with code := [0x6f, 0, 0] },
     regrant .B .two (256, 2)].map (clauses profile) = [
     [true, true, true, true, true, true],
     [false, true, true, true, true, true],
@@ -440,13 +442,14 @@ theorem refused : [
     [true, true, true, false, true, true],
     [true, true, true, true, false, true],
     [true, true, true, true, false, true],
+    [true, true, true, true, false, true],
     [true, true, true, true, true, false]] := by
   decide
 
 theorem idle_refused : ¬ BudgetOK { costs with demand := { costs.demand with user := 0 } }
     production.slots := by decide
 
-theorem valid : Valid profile policy production := ⟨matched_checked, rfl, rfl, fun _ => rfl⟩
+theorem valid : Valid profile policy production := ⟨matched_checked, rfl, rfl, rfl⟩
 
 theorem valid_refused :
     ¬ Valid profile { policy with a2 := false } production ∧
@@ -457,7 +460,7 @@ theorem valid_refused :
   refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun P h => ?_⟩
   · exact absurd (congrFun (congrFun h.2.1 .A) .two) (by decide)
   · exact absurd (congrFun (congrFun h.2.2.1 .A) 0) (by decide)
-  · exact absurd (h.2.2.2 .A) (by decide)
+  · exact absurd (congrFun h.2.2.2 .A) (by decide)
   · exact absurd (congrFun (congrFun h.2.1 .B) .two) (show some (1, 2) ≠ none by decide)
 
 -- The obligations hold for the example profile, and each can fail.
@@ -593,11 +596,11 @@ def trapPaths (n : Nat) : Routine → List Event → Prop
 def deployment : Deployment := deployed policy production
 
 theorem supported : Supported profile deployment :=
-  ⟨matched_checked.2.2.2.1, matched_checked.2.2.2.2.1, matched_checked.2.2.1, fun _ => rfl⟩
+  ⟨matched_checked.2.2.2.1, matched_checked.2.2.2.2.1, matched_checked.2.2.1, rfl⟩
 
 theorem supported_fails : ¬ Supported profile { deployment with slots := (slot .A 63).slots } ∧
     ¬ Supported profile { deployment with policy := { policy with data := fun _ => [] } } :=
-  ⟨fun h => absurd h.2.2.1 (by decide), fun h => absurd (h.2.2.2 .A) (by decide)⟩
+  ⟨fun h => absurd h.2.2.1 (by decide), fun h => absurd (congrFun h.2.2.2 .A) (by decide)⟩
 
 theorem nonempty : Nonempty profile := ⟨_, supported⟩
 
@@ -631,6 +634,10 @@ theorem linked_bytes : ∀ change ∈ [(layout.start .text, some 0), (layout.sta
   refine linked_fails image_accepted.2.1 _ _ ?_
   revert change
   decide
+
+-- The image does not hold what this policy approves, although it agrees with its manifest.
+theorem linked_data : ¬ Linked profile { policy with data := fun _ => [] } production image := fun h =>
+  absurd (same_content h image_accepted.2.1 (.data .A) 0) (by decide)
 
 theorem builder_fails : ¬ Buildable profile
     (fun d => ((d.build profile).1, poke (d.build profile).2 (layout.start .text) (some 0)))
@@ -886,6 +893,7 @@ end Example
 #print axioms Example.linked_fails
 #print axioms Example.image_accepted
 #print axioms Example.linked_bytes
+#print axioms Example.linked_data
 #print axioms Example.builder_fails
 #print axioms Example.entry_fails
 #print axioms Example.envelope_fails

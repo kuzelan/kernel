@@ -85,9 +85,10 @@ def observations(output, control):
     require(len(printed) == len(wanted), "missing or unexpected load")
     results, width = [], len(FIELDS)
     for n, (seen, row) in enumerate(zip(printed, wanted, strict=True)):
+        require(len(seen) >= width, f"load {n} has only {len(seen)} fields")
         for key, found, value in zip(FIELDS, seen, row):
             require(found == value, f"load {n} {key}: {found} != {value}")
-        require(seen == row, f"load {n} reads: {seen[width:]} != {row[width:]}")  # also a row that is cut short
+        require(seen[width:] == row[width:], f"load {n} reads: {seen[width:]} != {row[width:]}")
         results.append(dict(zip(FIELDS, seen), reads=[seen[i:i + 3] for i in range(width, len(seen), 3)]))
     return results
 

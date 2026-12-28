@@ -91,12 +91,12 @@ K0.11 fixes these names and this rule. The numbers and their derivation are K4.6
 | Predicate | Definition |
 | --- | --- |
 | `Checked(T,C)` | Shape: the subjects are exactly 0, 1, 2, the routes exactly A→S and B→S, and the requested access exactly K0.1's `allowed` for the object each part belongs to. The profile revision matches. `BudgetOK`. `Fits`. Client code and data fit their parts, and each client's entry address is a multiple of 4 whose four bytes lie inside its code, not in the zero fill behind it. Every grant is **well formed**: both numbers are below 256 |
-| `Agrees(P,C)` | The grant table of C is the one P approves, and the store of C and the initial data of each client are P's. Client code is not compared, because any that fits is allowed |
+| `Agrees(P,C)` | The grant table of C is the one P approves, and the store of C and the initial data of each client are P's. P fixes no client code, entry address, layout, phase or slot length, so none of these is compared |
 | `Valid(T,P,C)` | `Checked` and `Agrees`. K2.4's host checker decides it |
-| `Linked(T,P,C,I)` | Byte level only. Every byte of every part is the pinned, encoded or client byte for it, followed by zeros. Store and grants are the encodings of what **P** approves. No content is longer than its part and no byte lies outside the parts. The four K0.2 pages start where C's layout puts them |
+| `Linked(T,P,C,I)` | Byte level only. Every byte of every part is the pinned, encoded or client byte for it, followed by zeros. Store and grants are the encodings of what **P** approves, and the initial data of each client is P's. No content is longer than its part and no byte lies outside the parts. The four K0.2 pages start where C's layout puts them |
 | `Entry(I,s)` | State fields only. [K0.2's `Entry`](#entry) for the four pages of I, and RAM holds every byte of I |
 | `Accepted(T,P,C,I,s)` | `Valid`, `Linked` and `Entry` |
-| `Structural(T,v,C,I,s)` | `Checked(T,C)`, the bytes as in `Linked` with service variant v and with store and grants encoded from **C**, and `Entry` |
+| `Structural(T,v,C,I,s)` | `Checked(T,C)`, the bytes as in `Linked` with service variant v and with store, grants and initial data from **C**, and `Entry` |
 | `Diagnostic(T,case,P,C,I,s)` | `Checked`. C agrees with P except that the case replaces one grant: case 6 puts (A,2) into A's slot for key 0, case 7 puts (A,0) into A's slot for key 2. Whatever P has there is replaced, so exactly one slot differs. The bytes as for production, with the grants of C. `Entry` |
 | `FaultFixture(T,case,C,I,s)` | Some policy makes C `Valid`. The bytes as for production but with the test service of the case, synchronous fault or expiry. `Entry` |
 | `Supported(T,d)` | A deployment d is a policy, layout, phase, slot lengths and each client's code, data and entry address. `Fits`, the client bytes and entries fit, `BudgetOK`, and the clients' data is the policy's |
@@ -143,9 +143,9 @@ One small example profile with short made-up byte strings, simple encodings and 
 
 | Predicate | Failing change |
 | --- | --- |
-| `Checked` | A fourth subject. A route A→B. Read access of A to the store. Another revision. A client slot one tick short. A service slot one tick short. A slot one tick too long for the guard. No user instruction. A part one byte too close to its neighbour. A stack one byte too small. A window of 4 bytes. Client code one byte too long. An entry address in the padding. A grant number of 256 |
+| `Checked` | A fourth subject. A route A→B. Read access of A to the store. Another revision. A client slot one tick short. A service slot one tick short. A slot one tick too long for the guard. No user instruction. A part one byte too close to its neighbour. A stack one byte too small. A window of 4 bytes. Client code one byte too long. An entry address in the padding. A first instruction that ends in the padding. A grant number of 256 |
 | `Valid` | The policy approves one grant less. One store value differs. A client's initial data differs. (B,2) in the table |
-| `Linked` | One byte of kernel text. One byte of zero fill. One extra byte outside every part |
+| `Linked` | One byte of kernel text. One byte of zero fill. One extra byte outside every part. A policy with other client data |
 | `Entry` | One byte of RAM. `mie` set to `0x80` |
 | `Structural` | One byte of the production service, which is no fault variant either |
 | `Diagnostic` | The unchanged production manifest. A manifest with both grants changed |
@@ -182,7 +182,7 @@ For the K1 to K5 proofs. The left column is the Lean field, and the right one it
 | `enable`, `threshold` | None. The model has no PLIC |
 | `isa`, `hartCount` and the four access flags | None. The model has one hart and decides access itself |
 
-These Rocq premises have **no** Lean field, so `Structural` does not supply them: `hart_state`, `elp`, `minstretcfg`, `pma_regions`, `htif_tohost_base`, `medeleg`, `mideleg`, `hedeleg`, `hideleg`, `senvcfg`, `mseccfg`, `satp`, `vtype`, the external interrupt signals, the trigger records with `written_trigger_index`, and the configuration constants. Most of them stand for K0.2's statements that translation, delegation and counter filtering are absent on the target.
+These Rocq premises have **no** Lean field, so `Structural` does not supply them: `hart_state`, `elp`, `minstretcfg`, `mcyclecfg`, `pma_regions`, `htif_tohost_base`, `medeleg`, `mideleg`, `hedeleg`, `hideleg`, `senvcfg`, `mseccfg`, `satp`, `vtype`, the external interrupt signals, the trigger records, `written_trigger_index`, `written_event_index` and the configuration constants. Most of them stand for K0.2's statements that translation, delegation and counter filtering are absent on the target.
 
 ## Trust and replay
 
@@ -192,4 +192,4 @@ The clean trial, the control and the restoration are phases of the checkpoint's 
 
 ## Outside this claim
 
-The meaning of any byte: no encoder, parser or format (K2.1, K2.2, K6.6). No checker and no equivalence with one (K2.3, K2.4, K2.7, K4.11). No number for a cost, footprint, slot or identifier limit (K4.6, K5.1, K6.9). No relation between two running machines: K0.11 defines G(X) and agreement of stores, and K3 to K7 define and prove the paired executions. No execution in the boot envelope outside `Entry` (K2.6, K2.7). No loader and no claim that a real state satisfies `Entry`. No state facts at a routine boundary after entry: trap, switch, reset, service and cleanup have only their costs here, and K2.7, K3 and K5 state those facts for their linked code. Nothing says that one image cannot be read as two manifests with different layouts (K2.2). No checked link between Lean and Rocq. All 16 K0.2 target groups stay open.
+The meaning of any byte: no encoder, parser or format (K2.1, K2.2, K6.6). No checker and no equivalence with one (K2.3, K2.4, K2.7, K4.11). No number for a cost, footprint, slot or identifier limit (K4.6, K5.1, K6.9). No relation between two running machines: K0.11 defines G(X) and agreement of stores, and K3 to K7 define and prove the paired executions. No execution in the boot envelope outside `Entry` (K2.6, K2.7). No loader and no claim that a real state satisfies `Entry`. No state facts at a routine boundary after entry: trap, switch, reset, service and cleanup have only their costs here. K2.7 states the invariant that boot establishes, and K1 and K3 to K6 those facts for their own routines. Nothing says that one image cannot be read as two manifests with different layouts (K2.2). No checked link between Lean and Rocq. All 16 K0.2 target groups stay open.

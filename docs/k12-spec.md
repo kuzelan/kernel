@@ -53,7 +53,7 @@ How the text settles the doubtful words:
 * **Illegal is this profile's answer for all other words.** Volume I leaves the effect of a reserved encoding open. The pinned model refuses each of them, and the theorem says that it does.
 * **SRET is illegal.** Volume II §3.3.2 requires it "if supervisor mode is supported" and otherwise asks for an illegal-instruction exception. The generated decoder returns SRET for this one word and refuses it later. So the theorem names this word, and a separate lemma proves that executing SRET answers `Illegal_Instruction` in User and in Machine.
 * **SFENCE.VMA** is illegal, as [K0.9](k09-spec.md#no-fence) proved.
-* **Words whose two low bits are not 11** fit no row. The generated decoder agrees. The generated fetch never hands it such a word: it passes the low half to the decoder for compressed instructions, which is outside this claim.
+* **Words whose two low bits are not 11** fit no row. The generated decoder agrees. Compressed instructions are off in the pinned model, so the generated fetch hands it such a word whole, like any other.
 
 ### What to prove
 

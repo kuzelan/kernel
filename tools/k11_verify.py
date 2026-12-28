@@ -11,13 +11,13 @@ from k05_verify import resources
 from k06_verify import stages
 import k11 as driver
 
-FROZEN = {"docs/k11-spec.md": "08d2befd5a6e666dfebe3f85149f349c1ebd2d2fdbe5321bb701a7c38bb52b8a"}
+FROZEN = {"docs/k11-spec.md": "d2b1a9f59169f871248df50dd76d090463a2fb84b383531df54f64b2c5975326"}
 PINS = {
     **FROZEN,
     "proof/k01/Authority.lean": "350b2e531dc70f53397f2c932bea798ea8791bbc315049c73ae4b84b666201de",
     "proof/k02/Profile.lean": "e2b399300c714bac63ae2c631da5c8b70bc8aa29d799d37159efeacbaacf592f",
-    "proof/k11/Shared.lean": "9a6805e1b331a4d82b05acc87ead60fc668561b4e875351cadb99a5417b2fe69",
-    "proof/k11/Facts.lean": "0e16ff3b7b8cfd2d11c0a09d1e8d94ad5648d7dce03fc810119bb5160b55a6f5",
+    "proof/k11/Shared.lean": "1bea4d1fa3d42ff85f915325fc90eb42c737a5e4b02c304f5789370df0358504",
+    "proof/k11/Facts.lean": "f9f23b31fbd7a9dd34da94a2f16c5e7cbf96f2177dfd75c62fc0170fcbf12d36",
 }
 REQUIRED = {"tools/k11.py", "tools/k11_verify.py", "tools/test_k11_verify.py", "evidence/K0.11.md", *PINS}
 # The output for K0.1 and K0.2, which come first in the checked file.
@@ -44,9 +44,9 @@ AXIOMS = {
         Example.faithful Example.linked_fails""",
     "propext, Classical.choice, Quot.sound": """
         content_short structural_exists shared_free branches buildable supported_accepted four_zero
-        entry_generalises Example.image_accepted Example.linked_bytes Example.builder_fails Example.diagnostic
-        Example.fault_fails Example.starts Example.slow_fails Example.stuck_fails Example.frozen_fails
-        Example.picky_fails""",
+        entry_generalises Example.image_accepted Example.linked_bytes Example.linked_data
+        Example.builder_fails Example.diagnostic Example.fault_fails Example.starts Example.slow_fails
+        Example.stuck_fails Example.frozen_fails Example.picky_fails""",
 }
 
 
@@ -75,7 +75,7 @@ def semantics(output, control, text):
         require(output == earlier + accepted + driver.rejection(text), "expected only the grant part to fail")
         known = {"matched_checked": "propext"}
     else:
-        require(output.count("\n", len(earlier)) == len(known), "unexpected Lean output")
+        require(output.endswith("\n") and output.count("\n", len(earlier)) == len(known), "unexpected Lean output")
     require(reports(output) == known, "changed axiom reports")
     return dict(axioms=known)
 
