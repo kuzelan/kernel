@@ -9,16 +9,29 @@ Each roadmap step starts open. Its review covers one precise claim, a replayable
 1. **Specify first.** Write a quantified statement, including observations, assumptions, allowed failure and termination conditions. Give a satisfying instance and a failing example. Ask a reviewer to challenge the statement independently of the implementation.
 2. **Build and prove together.** Implement the row and check the theorem in the pinned prover. At a model step prove a model property. At a machine step prove the behaviour of the relevant linked bytes against the selected semantics. At an integration step compose existing theorems and discharge their preconditions. Carry a working example forward.
 3. **Run the negative control.** Hold the specification and approved policy fixed. Change one instruction, value, binding or observation in a disposable copy. Require the named rejection or counterexample. For a proof mutation, demonstrate the wrong semantic outcome and a failed proof obligation. A timeout, broken build or mismatched file digest alone is inconclusive.
-4. **Restore and replay.** Rebuild cleanly, replay the original proof plus all affected descendants, rerun the positive example and check observations. Compare exact bytes for each deterministic build. Record which checks are genuinely independent. The clean rebuild and full replay run at the [checkpoint](harness.md#checkpoints).
+4. **Restore and replay.** Rebuild cleanly, replay the original proof plus all affected descendants, rerun the positive example and check observations. Compare exact bytes for each deterministic build. Record which checks are genuinely independent. The full replay runs at the [checkpoint](harness.md#checkpoints). It may [load compiled proofs](harness.md#reuse-compiled-proofs) whose inputs have not changed.
 5. **Review the evidence.** Inspect the proof's complete assumptions. Exclude admitted lemmas, unchecked solver answers, abandoned cases, inconsistent premises, hidden kernel axioms and unrecorded trust changes. An independent reviewer must check the specification, implementation boundary and controls before the maintainer can accept the step. A self-review remains provisional.
 
 A machine routine can be proved under an explicit entry predicate before its caller exists. Record where that predicate will be established. A later integration theorem must supply it. A premise equivalent to the desired conclusion is a failed step. No new unproved kernel behaviour may enter the accepted build.
+
+## Write proofs for reuse
+
+A finished proof stays valid until its text or something it depends on changes. Arrange new proofs so that a change reaches few of them.
+
+* **Prove what the bytes are apart from what the instructions do.** One short proof says that these bytes are these instructions. Another says what the instructions do, at every address they may have. Moving or relinking code then repeats only the first.
+* **Give each routine a contract:** what it needs at its entry and what it guarantees at its exit. Its callers use the contract and never its body.
+* **Keep general results in files of their own,** apart from the proofs about one program.
+* **Generalise at the second use.** Do not guess in advance what a later step needs.
+* **Never weaken a theorem to make it faster or easier to reuse.**
+
+The proofs of K0 stay as they are. If a later step needs a result that sits in a file about one program, move it then.
 
 ## Obligations that grow with the kernel
 
 * For every new component of state, extend K3.1’s observation projection and public state list, then reprove that the projection covers all accessible observations. In particular include K4’s schedule inputs and K5’s counter, deferred calls and pending replies. Update the initialisation lemma for every initial phase, preservation, restoration and failure paths. Record where its concrete representation is checked. Reprove boot in the same increment that adds the state.
 * At each client-observable boundary, prove preservation of the [paired relation](contract.md#paired-machine-executions), including error outcomes. Record the code and data allowed to differ between the two certified inputs. A successful forward simulation of each run leaves this obligation open.
 * Each machine row states and proves its own layout quantifier, including bases, relocation, segment bounds and all address-dependent instructions. K0.7 replays a second placement and proves one address-dependent instruction for every allowed base. From K1 on, prove each claimed routine for every admitted placement or provide a checked, total per-layout derivation. K7.1 composes those results. A single-layout prototype stays provisional.
+* From K1.8 on, the first step with a linked kernel routine, list each kernel instruction in the image as covered by a named theorem or as not covered. Put the counts in the [coverage table](../README.md#coverage).
 * K0.11 owns the shared predicate interfaces. K1–K5 use the applicable grant-independent structural assumptions. Separate production, grant diagnostics and FaultFixture certificates. Fix final costs and footprints at K6.9. K6.10 confirms agreement with the exact bytes and repeats both fault tests.
 * Keep the mathematical supported family independent of the generator. Prove existence of certified implementations for the entire family and correctness for every accepted instance. Verify client byte placement separately from proving confinement for arbitrary client instructions.
 * Separate the [external premises](contract.md#progress-assumptions-and-guarantees) from derived software costs. Record uniform constants and a joint model witness. Check both budget validators at the final costs. Trace every possible internal halt, quarantine or wait to a proof of exclusion or bounded completion. A software failure under those premises fails progress. Attribute late measurements to the observed cause or mark them unresolved. Rejection on an unsupported platform requires explicit minimum entry conditions.
@@ -66,7 +79,7 @@ Create one record per step at `evidence/<ID>.md` when work begins. Keep large tr
 | Control | One change, expected failure, actual failing condition, evidence that it ran, restored result |
 | Scope at freeze | Exact claim proposed for acceptance, if any, and all open issues, provisional results and exclusions |
 
-Include independent review references in the [PR](harness.md#coordinator-workflow). Keep these and the results of the full run outside the frozen record. The maintainer approves the supported scope by merging the reviewed PR. For dependencies check that merge and its evidence or an applicable historical acceptance record. Open or provisional claims remain unresolved.
+Include independent review references in the [PR](harness.md#coordinator-workflow). Keep these and the results of the full run outside the frozen record. The maintainer approves the supported scope by merging the reviewed PR. For dependencies check that merge and its evidence or an applicable historical acceptance record. Open or provisional claims remain unresolved. A record that is merged before its step is finished says `**Status: open.**`, and the [coverage table](../README.md#coverage) then leaves the step out.
 
 A changed contract, profile, layout, toolchain, proof assumption or binary invalidates the corresponding record and dependent uses until replayed or covered by a checked transport theorem. Preserve the historical record. Separate quick local checks from a clean, pinned replay. Require both before release.
 

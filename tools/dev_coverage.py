@@ -1,0 +1,38 @@
+"""The coverage table in README.md. It counts what is covered and cannot tell whether a statement is the right one."""
+
+import re
+
+START, END = '<!-- coverage: printed by ./dev coverage -->\n', '<!-- end of coverage -->'
+OPEN = '**Status: open.**'  # in the record of a step that was merged unfinished
+
+
+def instructions(root):
+    """The rows of K0.12's instruction table: the loads, which have an execution proof, and the others."""
+    text = (root / 'proof/k12/Table.v').read_text(encoding='utf-8')
+    return [len(re.findall(r'^  \("', re.search(rf'^Definition {name} := \[\n(.*?)\]\.$', text, re.M | re.S)[1], re.M))
+            for name in ('loads', 'others')]
+
+
+def target_checks(root):
+    text = (root / 'docs/k02-profile.md').read_text(encoding='utf-8')
+    section = re.search(r'^## Target qualification checklist\n(.*?)(?=^## |\Z)', text, re.M | re.S)[1]
+    if '**All rows open.' not in section:
+        raise ValueError('a target check was closed, so dev_coverage.py has to count the closed ones')
+    return len(re.findall(r'^\| (?!---|Rule or choice)', section, re.M))
+
+
+def table(root, steps, gates):
+    records = {key: root / f'evidence/{key}.md' for key in steps}
+    done = {key for key, path in records.items() if path.is_file() and OPEN not in path.read_text(encoding='utf-8')}
+    loads, others = instructions(root)
+    rows = [('Roadmap steps accepted', f'{len(done)} of {len(steps)}'),
+            ('Enabled instructions proved for any operands', f'{loads} of {loads + others}, the loads'),
+            ('Kernel code covered by a theorem', 'none, there is no kernel code yet'),
+            ('Checks on the target machine', f'0 of {target_checks(root)}'),
+            ('M5 criteria', f'{sum(done.issuperset(keys) for keys in gates.values())} of {len(gates)}')]
+    return '| Measure | Covered |\n| --- | --- |\n' + ''.join(f'| {name} | {value} |\n' for name, value in rows)
+
+
+def published(root):
+    text = (root / 'README.md').read_text(encoding='utf-8')
+    return text[text.index(START) + len(START):text.index(END)]
