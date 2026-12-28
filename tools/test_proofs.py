@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 import io
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
@@ -35,7 +36,7 @@ else:
     print("checked", path.stem, time.time() if "Unsteady" in source else "")
 """
 FILES = {"A": "one\n", "B": "Require A\n", "C": "Require B\n", "D": "two\n"}
-STEP = SimpleNamespace(CONTROLS={"break": ("C",)}, rejection=lambda *_: None)
+STEP = SimpleNamespace(CONTROLS={"break": ("C",)}, rejection=None)  # each test sets its own
 
 
 class Trial:
@@ -59,6 +60,7 @@ class Store(unittest.TestCase):
 
     def build(self, files=FILES, control=None, base="tools", fresh=False, flags=()):
         """One build in a fresh copy, as a trial makes it."""
+        STEP.rejection = mock.Mock()
         copy = Path(tempfile.mkdtemp(dir=self.root))
         (copy / "build").mkdir()
         os.chdir(copy)
@@ -88,19 +90,25 @@ class Store(unittest.TestCase):
 
     def test_damaged_entries_are_refused(self):
         self.build()
+        one, two = list(self.store.iterdir())[:2]
         for name in ("proof.vo", "output.log"):
-            path = next(self.store.glob(f"*/{name}"))
-            good = path.read_bytes()
-            path.write_bytes(good + b"x")
-            with self.assertRaisesRegex(ValueError, "damaged entry"):
-                self.build()
-            path.write_bytes(good)
+            good = (one / name).read_bytes()
+            (one / name).write_bytes(good + b"x")
+            for fresh in (False, True):
+                with self.assertRaisesRegex(ValueError, "damaged entry"):
+                    self.build(fresh=fresh)
+            (one / name).write_bytes(good)
+        shutil.rmtree(one)
+        shutil.copytree(two, one)
+        with self.assertRaisesRegex(ValueError, "damaged entry"):
+            self.build()
 
     def test_a_rejected_proof_is_not_stored(self):
         self.build()
         broken = FILES | {"C": "Require B\nFail\n"}
         outputs, compiled = self.build(broken, "break")
         self.assertEqual((list(outputs), compiled), (["A", "B", "D"], ["C"]))
+        STEP.rejection.assert_called_once_with("break", "C", broken["C"], 1, "Error: rejected\n")
         self.assertEqual(len(list(self.store.iterdir())), len(FILES))
         with self.assertRaisesRegex(ValueError, "rejected"):
             self.build(broken)
@@ -123,6 +131,33 @@ class Store(unittest.TestCase):
         with mock.patch.object(Path, "rename", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
             self.build()
         self.assertEqual(self.build()[1], list(FILES))
+
+    def test_two_runs_can_store_the_same_proof(self):
+        def rename(partial, entry):
+            shutil.copytree(partial, entry)  # the other run was faster
+            raise FileExistsError
+
+        with mock.patch.object(Path, "rename", rename):
+            self.assertEqual(self.build()[1], list(FILES))
+        self.assertEqual(len(list(self.store.iterdir())), len(FILES))
+        self.assertEqual(self.build()[1], [])
+
+    def test_the_tools_digest_covers_every_pin(self):
+        os.chdir(self.root)
+
+        def digest(*pins):
+            with mock.patch.object(proofs.k03, "prepare", lambda *_: print(*pins, sep="\n")):
+                with redirect_stdout(io.StringIO()):
+                    return proofs.prepare(self.root)
+
+        self.assertEqual(digest("aa rocq", "bb model"), digest("aa other/rocq", "bb model"))
+        self.assertNotEqual(digest("aa rocq", "bb model"), digest("aa rocq", "cc model"))
+
+    def test_own_assumptions_are_refused(self):
+        for line in ("Axiom plat_term_write : False.", "Admitted.", "#[bypass_check(guard)]", "Unset Guard Checking."):
+            with self.assertRaisesRegex(ValueError, "assumes something"):
+                self.build({"A": line})
+        self.build({"A": "Print Assumptions one."})
 
     def test_an_unknown_import_is_refused(self):
         with self.assertRaisesRegex(ValueError, "unresolved imports"):

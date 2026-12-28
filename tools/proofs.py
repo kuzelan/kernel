@@ -9,6 +9,8 @@ from contextlib import redirect_stdout
 import io
 import json
 from pathlib import Path
+import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -27,6 +29,8 @@ from k06_verify import direct
 import k12_verify
 
 STUCK = 2 * 60 * 60  # seconds for one file
+# The assumption reports are compared by name, so an axiom with the name of a model function would pass.
+UNPROVED = re.compile(r"\b(Axioms?|Parameters?|Conjectures?|Admitted|bypass_check|Checking)\b")
 
 
 def stuck(signum, frame):
@@ -57,33 +61,34 @@ def key(argv, cwd, base):
     return sha(json.dumps([base, flags, inputs]).encode())
 
 
-def load(entry, obj):
-    """Put a stored object in place and return its output."""
-    record = json.loads((entry / "record.json").read_text())
+def load(entry):
+    """Return a stored object and its output, after checking that both belong to this key."""
     data, output = (entry / "proof.vo").read_bytes(), (entry / "output.log").read_bytes()
-    require(record == {"proof.vo": sha(data), "output.log": sha(output)}, f"damaged entry {entry}")
-    obj.write_bytes(data)
-    return output.decode()
+    record = json.loads((entry / "record.json").read_text())
+    require(record == [entry.name, sha(data), sha(output)], f"damaged entry {entry}")
+    return data, output.decode()
 
 
-def keep(entry, obj, output):
+def keep(entry, data, output):
     """Store a compiled proof, or compare it with the one that is stored."""
-    files = {"proof.vo": obj.read_bytes(), "output.log": output.encode()}
-    record = {name: sha(data) for name, data in files.items()}
-    if entry.exists():
-        stored = json.loads((entry / "record.json").read_text())
-        require(stored == record, f"compiled again with another result: {entry}")
-        return
-    # An interrupted run leaves no entry, because the finished directory takes its name in one step.
-    partial = Path(tempfile.mkdtemp(prefix="partial-", dir=entry.parent))
-    for name, data in files.items():
-        (partial / name).write_bytes(data)
-    (partial / "record.json").write_text(json.dumps(record))
-    partial.rename(entry)
+    if not entry.exists():
+        # An interrupted run leaves no entry, because the finished directory takes its name in one step.
+        partial = Path(tempfile.mkdtemp(prefix="partial-", dir=entry.parent))
+        (partial / "proof.vo").write_bytes(data)
+        (partial / "output.log").write_text(output)
+        (partial / "record.json").write_text(json.dumps([entry.name, sha(data), sha(output.encode())]))
+        try:
+            partial.rename(entry)
+        except OSError:  # Another run stored it in the meantime.
+            shutil.rmtree(partial)
+    require(load(entry) == (data, output), f"compiled again with another result: {entry}")
 
 
 def build(step, files, control, commands, base, store, trial, fresh):
-    """Return the output of each file, in import order, and the names of those that were compiled."""
+    """Return the output of each file, in import order, and the names of those that were compiled.
+
+    Print the key and the object of each. A restored run has to print the same ones as the run before the change.
+    """
     outputs, compiled = {}, []
     for name, source in files.items():
         cwd, argv = commands(name)
@@ -91,23 +96,26 @@ def build(step, files, control, commands, base, store, trial, fresh):
         if not path.exists():  # The model's Config.v and the linked bytes are in place.
             path.write_text(source)
         k05.check_source(name, path, source)
+        require(not UNPROVED.search(source), f"{name}: assumes something or switches off a check")
+        signal.alarm(STUCK)
         entry, reject = store / key(argv, cwd, base), name in step.CONTROLS.get(control, ())
         require(not (reject and entry.exists()), f"{name}: the control leaves this proof valid")
         if entry.exists() and not fresh:
-            outputs[name] = load(entry, obj)
+            data, outputs[name] = load(entry)
+            obj.write_bytes(data)
             print(outputs[name], end="")
-            print(f"{name} loaded sha256={sha(outputs[name].encode())} from {entry.name}", flush=True)
-            continue
-        signal.alarm(STUCK)
-        code, output = trial.run(name, argv, cwd, allow_rejection=reject)
-        signal.alarm(0)
-        compiled.append(name)
-        if reject:
-            require(not obj.exists(), f"{name}: object despite rejection")
-            step.rejection(control, name, source, code, output)
-            continue
-        keep(entry, obj, output)
-        outputs[name] = output
+            print(f"{name} loaded with the output of an earlier run", flush=True)
+        else:
+            code, output = trial.run(name, argv, cwd, allow_rejection=reject)
+            compiled.append(name)
+            if reject:
+                require(not obj.exists(), f"{name}: object despite rejection")
+                step.rejection(control, name, source, code, output)
+                continue
+            keep(entry, obj.read_bytes(), output)
+            outputs[name] = output
+        print(f"proof {name} {entry.name} {k03.digest(obj)}", flush=True)
+    signal.alarm(0)
     return outputs, compiled
 
 
@@ -140,9 +148,11 @@ def replay(verifier, cache, lean, store, control, trial, fresh):
     arguments = [name for name in k05_externs.inventory((k05.MODEL / "rv64d.v").read_bytes()) if name not in UNUSED]
     reports = direct(outputs, files, verifier.dependencies(arguments, control),
                      [name for name in verifier.MODULES if name in outputs])
+    trial.sample_rss()
+    trial.sample_disk()
     print(f"{len(files) - len(compiled)} loaded, {len(compiled)} compiled: {' '.join(compiled) or '-'}")
     print(f"{len(reports)} assumption reports as expected in {time.monotonic() - start:.0f} s, "
-          f"peak RSS {trial.rss} bytes", flush=True)
+          f"peak RSS {trial.rss} bytes, storage {trial.disk} KiB", flush=True)
     return int(control is not None)
 
 
@@ -160,7 +170,9 @@ def main():
     signal.signal(signal.SIGALRM, stuck)
     signal.signal(signal.SIGTERM, k03.interrupted)
     k03.BUILD.mkdir()
-    return replay(k12_verify.step(args.control), *paths, args.control, k03.Trial(args.cache), args.fresh)
+    trial = k03.Trial(args.cache)
+    trial.roots.append(args.store)
+    return replay(k12_verify.step(args.control), *paths, args.control, trial, args.fresh)
 
 
 if __name__ == "__main__":

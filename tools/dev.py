@@ -440,7 +440,7 @@ def main():
         print(f'Whole release — {ids(steps, closure(graph, [FINAL]))}')
     elif args.action == 'coverage':
         import dev_coverage
-        print(dev_coverage.table(ROOT, steps, gates(steps)), end='')
+        print(dev_coverage.table(ROOT, steps, gates(steps), FINAL), end='')
     elif args.action == 'impact':
         print(impact(steps, args.step))
     elif args.action == 'packet':

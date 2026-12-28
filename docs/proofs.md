@@ -9,7 +9,7 @@ Each roadmap step starts open. Its review covers one precise claim, a replayable
 1. **Specify first.** Write a quantified statement, including observations, assumptions, allowed failure and termination conditions. Give a satisfying instance and a failing example. Ask a reviewer to challenge the statement independently of the implementation.
 2. **Build and prove together.** Implement the row and check the theorem in the pinned prover. At a model step prove a model property. At a machine step prove the behaviour of the relevant linked bytes against the selected semantics. At an integration step compose existing theorems and discharge their preconditions. Carry a working example forward.
 3. **Run the negative control.** Hold the specification and approved policy fixed. Change one instruction, value, binding or observation in a disposable copy. Require the named rejection or counterexample. For a proof mutation, demonstrate the wrong semantic outcome and a failed proof obligation. A timeout, broken build or mismatched file digest alone is inconclusive.
-4. **Restore and replay.** Rebuild cleanly, replay the original proof plus all affected descendants, rerun the positive example and check observations. Compare exact bytes for each deterministic build. Record which checks are genuinely independent. The full replay runs at the [checkpoint](harness.md#checkpoints). It may [load compiled proofs](harness.md#reuse-compiled-proofs) whose inputs have not changed.
+4. **Restore and replay.** Rebuild cleanly, replay the original proof plus all affected descendants, rerun the positive example and check observations. Compare exact bytes for each deterministic build. Record which checks are genuinely independent. The full replay runs at the [checkpoint](harness.md#checkpoints). It may [load compiled proofs](harness.md#reuse-compiled-proofs) and their recorded output if their inputs have not changed.
 5. **Review the evidence.** Inspect the proof's complete assumptions. Exclude admitted lemmas, unchecked solver answers, abandoned cases, inconsistent premises, hidden kernel axioms and unrecorded trust changes. An independent reviewer must check the specification, implementation boundary and controls before the maintainer can accept the step. A self-review remains provisional.
 
 A machine routine can be proved under an explicit entry predicate before its caller exists. Record where that predicate will be established. A later integration theorem must supply it. A premise equivalent to the desired conclusion is a failed step. No new unproved kernel behaviour may enter the accepted build.
@@ -67,7 +67,7 @@ A digest indexes evidence. It cannot establish semantic equivalence. Treat the l
 
 ## Record format
 
-Create one record per step at `evidence/<ID>.md` when work begins. Keep large traces and disposable images in ignored local storage. Version small reproducible inputs, checkers and enough instructions to regenerate the observations. A release must have a clean rebuild route.
+Create one record per step at `evidence/<ID>.md` when work begins. Start it with the line `**Status: open.**` and remove that line when the step is finished. The [coverage table](../README.md#coverage) leaves open steps out. Keep large traces and disposable images in ignored local storage. Version small reproducible inputs, checkers and enough instructions to regenerate the observations. A release must have a clean rebuild route.
 
 | Field | Required information |
 | --- | --- |
@@ -79,7 +79,7 @@ Create one record per step at `evidence/<ID>.md` when work begins. Keep large tr
 | Control | One change, expected failure, actual failing condition, evidence that it ran, restored result |
 | Scope at freeze | Exact claim proposed for acceptance, if any, and all open issues, provisional results and exclusions |
 
-Include independent review references in the [PR](harness.md#coordinator-workflow). Keep these and the results of the full run outside the frozen record. The maintainer approves the supported scope by merging the reviewed PR. For dependencies check that merge and its evidence or an applicable historical acceptance record. Open or provisional claims remain unresolved. A record that is merged before its step is finished says `**Status: open.**`, and the [coverage table](../README.md#coverage) then leaves the step out.
+Include independent review references in the [PR](harness.md#coordinator-workflow). Keep these and the results of the full run outside the frozen record. The maintainer approves the supported scope by merging the reviewed PR. For dependencies check that merge and its evidence or an applicable historical acceptance record. Open or provisional claims remain unresolved.
 
 A changed contract, profile, layout, toolchain, proof assumption or binary invalidates the corresponding record and dependent uses until replayed or covered by a checked transport theorem. Preserve the historical record. Separate quick local checks from a clean, pinned replay. Require both before release.
 

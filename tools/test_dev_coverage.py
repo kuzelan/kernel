@@ -1,6 +1,7 @@
 """The README table against the repository, and what may change its counts."""
 
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -22,7 +23,7 @@ class Coverage(unittest.TestCase):
         self.gates = dev.gates(self.steps)
 
     def table(self):
-        return dev_coverage.table(self.root, self.steps, self.gates)
+        return dev_coverage.table(self.root, self.steps, self.gates, dev.FINAL)
 
     def change(self, name, old, new):
         path = self.root / name
@@ -31,25 +32,33 @@ class Coverage(unittest.TestCase):
         path.write_text(text.replace(old, new, 1), encoding='utf-8')
 
     def test_readme_is_current(self):
-        self.assertEqual(dev_coverage.published(dev.ROOT), dev_coverage.table(dev.ROOT, self.steps, self.gates),
-                         'copy the output of ./dev coverage into README.md')
+        current = dev_coverage.table(dev.ROOT, self.steps, self.gates, dev.FINAL)
+        self.assertEqual(dev_coverage.published(dev.ROOT), current, 'copy the output of ./dev coverage into README.md')
 
     def test_counts_follow_the_repository(self):
-        before = self.table()
-        done = len(list((self.root / 'evidence').glob('K*.md')))
-        self.assertIn(f'| {done} of {len(self.steps)} |', before)
-        self.change('evidence/K0.12.md', '\n', f'\n{dev_coverage.OPEN}\n')
-        self.assertIn(f'| {done - 1} of {len(self.steps)} |', self.table())
-        self.assertIn('| 7 of 61, the loads |', before)
+        def accepted():
+            return int(re.search(r'accepted \| (\d+) of 90 \|', self.table())[1])
+
+        before = accepted()
+        self.assertIn('| 7 of 61, the loads |', self.table())
         self.change('proof/k12/Table.v', '  ("LD",', '  (*"LD",')
         self.assertIn('| 6 of 60, the loads |', self.table())
+        self.change('evidence/K0.12.md', '\n', '\n**Status: open.**\n')
+        self.assertEqual(accepted(), before - 1)
+        self.assertIn('| 0 of 60, the loads |', self.table())
 
-    def test_criterion_needs_all_its_steps(self):
-        gate = self.gates['M5.1']
-        for key in gate:
-            self.assertIn('| M5 criteria | 0 of 5 |', self.table())
-            (self.root / f'evidence/{key}.md').write_text('Accepted.\n', encoding='utf-8')
-        self.assertIn('| M5 criteria | 1 of 5 |', self.table())
+    def test_criteria_wait_for_the_final_review(self):
+        for key, count in (('K7.3', 0), (dev.FINAL, 5)):
+            (self.root / f'evidence/{key}.md').write_text('Finished.\n', encoding='utf-8')
+            self.assertIn(f'| M5 criteria | {count} of 5 |', self.table())
+
+    def test_kernel_code_needs_a_count(self):
+        record = self.root / 'evidence/K1.8.md'
+        record.write_text('**Status: Provisional.**', encoding='utf-8')
+        self.assertIn('no kernel code yet', self.table())
+        record.write_text('Finished.\n', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'linked kernel routine'):
+            self.table()
 
     def test_closed_target_check_needs_a_count(self):
         self.assertIn('| 0 of 16 |', self.table())
