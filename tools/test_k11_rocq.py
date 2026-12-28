@@ -39,8 +39,11 @@ class Definitions(unittest.TestCase):
                              (1, good.replace("Error: ", "Warning: ")), (1, CLOSED + CLOSED)]:
             with self.assertRaisesRegex(ValueError, "only the grant part"):
                 k11_rocq.rejection(source, code, output)
-        with self.assertRaisesRegex(ValueError, "missing fixed proof"):
-            k11_rocq.rejection(source.replace("  decided.\nQed.", "  auto.\nQed."), 1, good)
+        for changed in (source.replace("  decided.\nQed.", "  auto.\nQed."),
+                        source.replace(" matched_checked : Checked example_profile production", " held : True"),
+                        source.replace("[decided | reflexivity", "[idtac | reflexivity")):
+            with self.assertRaisesRegex(ValueError, "missing fixed proof"):
+                k11_rocq.rejection(changed, 1, good)
 
     def test_no_theorem_may_use_anything_unproved(self):
         added = k11_rocq.add(OTHERS, None)
@@ -48,6 +51,10 @@ class Definitions(unittest.TestCase):
         outputs = {name: CLOSED * len(k05_externs.reports(text)) for name, text in files.items()}
         expected = added.dependencies([], None)
         self.assertEqual(len(direct(outputs, files, expected, files)), len(expected))
+        text = files["Facts"].replace("Theorem shared_free ", "Definition shared_free ")
+        shorter = files | {"Facts": text.replace("Print Assumptions shared_free.\n", "")}
+        with self.assertRaisesRegex(ValueError, "missing direct proof reports"):
+            direct(outputs | {"Facts": outputs["Facts"].replace(CLOSED, "", 1)}, shorter, expected, shorter)
         for name in ("Sample", "Facts", "Instances"):
             used = outputs | {name: outputs[name].replace(CLOSED, "Axioms:\nplat_term_write : unit\n", 1)}
             with self.assertRaisesRegex(ValueError, "missing assumptions"):

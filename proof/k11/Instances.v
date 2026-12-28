@@ -199,7 +199,8 @@ Qed.
 Theorem example_distinct : Distinct example_profile.
 Proof. intros L case _. exists 0. destruct case; vm_compute; discriminate. Qed.
 Theorem distinct_fails :
-  ~ Distinct (with_bytes example_profile (text_bytes example_profile) (fun _ _ => [number_byte 3])
+  ~ Distinct (with_bytes example_profile (text_bytes example_profile)
+    (fun v L => match v with Some ExpiryFault => [number_byte 3] | _ => service_bytes example_profile v L end)
     (grant_bytes example_profile)).
 Proof.
   intros D. destruct (D example_layout ExpiryFault (proj1 (proj2 (proj2 (proj2 matched_checked))))) as [j N].
@@ -230,10 +231,11 @@ Proof. exists example_deployment. exact example_supported. Qed.
 (* Without user work no deployment is supported at all. *)
 Theorem nonempty_fails : ~ Nonempty (with_costs example_profile idle_costs).
 Proof. intros [d [_ [_ [[U _] _]]]]. discriminate U. Qed.
-Theorem example_ids : EnoughIds (fun _ => 2) (fun _ => 2) /\ ~ EnoughIds (fun _ => 1) (fun _ => 0) /\
-  ~ EnoughIds (fun _ => 2) (fun _ => 3).
+Theorem example_ids : EnoughIds (fun _ => 2) (fun _ => 2) /\ EnoughIds (fun _ => 2) (fun _ => 1) /\
+  ~ EnoughIds (fun _ => 1) (fun _ => 1) /\ ~ EnoughIds (fun _ => 2) (fun _ => 3).
 Proof.
-  split; [| split]; [intros x; split; reflexivity || discriminate | |]; intros H; destruct (H ClientA) as [A B]; lia.
+  split; [| split; [| split]]; [intros x; split; reflexivity || discriminate.. | |];
+    intros H; destruct (H ClientA) as [A B]; lia.
 Qed.
 
 (* Change one byte of an image or of RAM. *)

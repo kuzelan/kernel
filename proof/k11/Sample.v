@@ -28,9 +28,6 @@ Solve Obligations with all_listed.
 Solve Obligations with all_listed.
 #[export] Program Instance slot_finite : Finite ScheduleSlot := {| enum := [SlotA; ServeA; SlotB; ServeB] |}.
 Solve Obligations with all_listed.
-Definition all_parts : list Part :=
-  [Boot; Text; FixedData; KernelState; Stack; Scratch; Input; StorePart; GrantsPart;
-   CodePart RoleA; CodePart RoleB; CodePart RoleS; DataPart RoleA; DataPart RoleB; DataPart RoleS].
 #[export] Program Instance part_finite : Finite Part := {| enum := all_parts |}.
 Solve Obligations with all_listed.
 

@@ -10,7 +10,7 @@ Local Open Scope N_scope.
 Local Open Scope list_scope.
 
 (* What K0.2 observes and the model has no register for. The four access flags speak of whole parts: all of boot,
-   scratch and stack. *)
+   scratch and stack. The model does not know them and decides each access itself. *)
 Record Board := {
   harts : N;
   has_isa : bool;

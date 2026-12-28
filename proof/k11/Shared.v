@@ -78,6 +78,9 @@ Definition policy_table (P : Policy) : GrantTable :=
 (* Memory. Each part belongs to one object of K0.1. *)
 Inductive Part := Boot | Text | FixedData | KernelState | Stack | Scratch | Input | StorePart | GrantsPart
   | CodePart (r : Role) | DataPart (r : Role).
+Definition all_parts : list Part :=
+  [Boot; Text; FixedData; KernelState; Stack; Scratch; Input; StorePart; GrantsPart;
+   CodePart RoleA; CodePart RoleB; CodePart RoleS; DataPart RoleA; DataPart RoleB; DataPart RoleS].
 Definition object_of (p : Part) : Object :=
   match p with
   | CodePart r => CodeOf r

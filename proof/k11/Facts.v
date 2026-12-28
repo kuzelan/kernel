@@ -1,9 +1,9 @@
 (* K0.11 in Rocq. What holds of the definitions, for every profile and policy. *)
 From Stdlib Require Import NArith ZArith List Lia.
-From stdpp Require Import base decidable finite option list bitvector.definitions.
+From stdpp Require Import base option list bitvector.definitions.
 From SailStdpp Require Import Base.
 From Riscv Require Import rv64d_types.
-From K11 Require Import Shared Handoff Sample.
+From K11 Require Import Shared Handoff.
 Import ListNotations.
 Local Open Scope N_scope.
 Local Open Scope list_scope.
@@ -59,8 +59,8 @@ Proof. intros F x k. pose proof (F x k) as H. destruct case, x, k; first [exact 
 Theorem grants_free T C t : Checked T C -> GrantsFormed t -> Checked T (regranted C t).
 Proof. intros [S [R [B [F [L _]]]]] W. exact (conj S (conj R (conj B (conj F (conj L W))))). Qed.
 
-(* Lay the parts out as declared and load RAM with the result. The registers that Entry does not mention keep any
-   value. *)
+(* Lay the parts out as declared and load RAM with the result. The registers and vector entries that Entry does not
+   mention keep any value. *)
 Definition holds_address (L : Layout) (a : N) (p : Part) : bool :=
   (part_start L p <=? a) && (a <? part_start L p + part_size L p).
 Definition part_at (L : Layout) (a : N) : option Part := List.find (holds_address L a) all_parts.
@@ -73,11 +73,16 @@ Definition handed_over (r : regstate) : regstate :=
   let r := register_set mie (Z_to_bv 64 0) (register_set mip (Z_to_bv 64 0) r) in
   let r := register_set mtvec (Z_to_bv 64 0) (register_set menvcfg (Z_to_bv 64 0) r) in
   let r := register_set mcounteren (Z_to_bv 32 0) (register_set mcountinhibit (Z_to_bv 32 0) r) in
-  let r := register_set mhpmevent (vector_init 32 (Z_to_bv 64 0)) (register_set marchid (Z_to_bv 64 42) r) in
+  let events := vec_init_fn 32 (fun i => if (i <? 3)%Z then vec_access_dec (register_lookup mhpmevent r) i
+    else Z_to_bv 64 0) in
+  let configs := vec_init_fn 64 (fun i => if (i <? 16)%Z then Z_to_bv 8 0
+    else vec_access_dec (register_lookup pmpcfg_n r) i) in
+  let addresses := vec_init_fn 64 (fun i => if (i <? 16)%Z then Z_to_bv 64 0
+    else vec_access_dec (register_lookup pmpaddr_n r) i) in
+  let r := register_set mhpmevent events (register_set marchid (Z_to_bv 64 42) r) in
   let r := register_set mhartid (Z_to_bv 64 0) (register_set mvendorid (Z_to_bv 32 0) r) in
   let r := register_set mimpid (Z_to_bv 64 0) (register_set mconfigptr (Z_to_bv 64 0) r) in
-  let r := register_set pmpcfg_n (vector_init 64 (Z_to_bv 8 0)) r in
-  let r := register_set pmpaddr_n (vector_init 64 (Z_to_bv 64 0)) r in
+  let r := register_set pmpcfg_n configs (register_set pmpaddr_n addresses r) in
   register_set msip (Z_to_bv 32 0) (register_set mtimecmp (Z_to_bv 64 0) r).
 Definition required_board : Board :=
   {| harts := 1; has_isa := true; can_fetch := true; can_read_scratch := true; can_write_scratch := true;
@@ -93,7 +98,8 @@ Lemma holds_address_spec L a p : holds_address L a p = true <-> in_part L p a.
 Proof. unfold holds_address, in_part. rewrite andb_true_iff, N.leb_le, N.ltb_lt. reflexivity. Qed.
 Theorem parts_apart f L p q a : Fits f L -> in_part L p a -> in_part L q a -> p = q.
 Proof.
-  intros [_ [_ [A _]]] [Lp Up] [Lq Uq]. destruct (decide (p = q)) as [E|N]; [exact E |].
+  intros [_ [_ [A _]]] [Lp Up] [Lq Uq]. assert (D : {p = q} + {p <> q}) by repeat decide equality.
+  destruct D as [E|N]; [exact E |].
   destruct (A p q N); lia.
 Qed.
 Theorem assemble_byte f L bytes p a : Fits f L -> in_part L p a ->
@@ -114,18 +120,21 @@ Proof.
   - reflexivity.
 Qed.
 
-Local Tactic Notation "index_cases" ident(i) integer(n) :=
+Local Tactic Notation "entry_cases" ident(i) integer(n) :=
   rewrite <- (Z2Nat.id i) by lia; generalize (Z.to_nat i) (Z2Nat.id i ltac:(lia)); intros j Hj;
   do n (destruct j as [|j]; [solve [repeat split | lia] |]); lia.
 Lemma handed_over_words r :
   let r := handed_over r in
   register_lookup PC r = Z_to_bv 64 0x80000000 /\ register_lookup cur_privilege r = Machine /\
   register_lookup mstatus r = Z_to_bv 64 0x200000000 /\ register_lookup misa r = Z_to_bv 64 0x8000000000100100 /\
-  Controls r /\ Identity r /\ register_lookup msip r = Z_to_bv 32 0 /\ register_lookup mtimecmp r = Z_to_bv 64 0.
+  Controls r /\ Identity r /\ register_lookup msip r = Z_to_bv 32 0 /\ register_lookup mtimecmp r = Z_to_bv 64 0 /\
+  forall i, (0 <= i < 16)%Z -> vec_access_dec (register_lookup pmpcfg_n r) i = Z_to_bv 8 0 /\
+    vec_access_dec (register_lookup pmpaddr_n r) i = Z_to_bv 64 0.
 Proof.
-  destruct r. unfold Controls, Identity. repeat split; try reflexivity.
+  destruct r. unfold Controls, Identity. repeat apply conj; try reflexivity.
   - right. reflexivity.
-  - intros i Hi. change (register_lookup mhpmevent _) with (vector_init 32 (Z_to_bv 64 0)). index_cases i 32.
+  - intros i Hi. entry_cases i 32.
+  - intros i Hi. entry_cases i 16.
 Qed.
 Lemma loaded_byte r I a :
   byte_at (handoff_of r I) a = match image_byte I a with Some b => b | None => Z_to_bv 8 0 end.
@@ -140,16 +149,14 @@ Qed.
 Theorem loaded_entry f L bytes I r : Fits f L -> HoldsBytes L bytes I -> bytes Stack = [] -> bytes Scratch = [] ->
   Entry I (handoff_of r I).
 Proof.
-  intros F H St Sc. destruct (handed_over_words r) as [Pc [Mode [Status [Isa [Con [Id [Soft Cmp]]]]]]].
+  intros F H St Sc. destruct (handed_over_words r) as [Pc [Mode [Status [Isa [Con [Id [Soft [Cmp Pmp]]]]]]]].
   split; [| intros a b E; rewrite loaded_byte, E; reflexivity].
   split; [| split; [reflexivity |]].
   - do 3 (split; [reflexivity |]). split; [reflexivity |]. split; [exact Pc |]. split; [exact Mode |].
     split; [reflexivity |]. split; [cbn [handoff_of regs]; rewrite Status; reflexivity |].
     intros j _. rewrite loaded_byte. reflexivity.
   - split; [exact Status |]. split; [exact Isa |]. split; [exact Con |]. split; [exact Id |]. split; [| split].
-    + split; [| split; reflexivity]. intros i Hi. destruct r.
-      change (register_lookup pmpcfg_n _) with (vector_init 64 (Z_to_bv 8 0)).
-      change (register_lookup pmpaddr_n _) with (vector_init 64 (Z_to_bv 64 0)). index_cases i 16.
+    + split; [exact Pmp | split; reflexivity].
     + split; [exact Soft |]. split; [exact Cmp |]. split; reflexivity.
     + intros j J. split; [exact (empty_page f L bytes I r ScratchPage j F H Sc J) |].
       split; [exact (empty_page f L bytes I r StackPage j F H St J) |].

@@ -14,7 +14,7 @@ This page replaces these parts of the K0.11 specification: *Where the definition
 
 1. **The definitions say the same.** Each predicate, cost rule and obligation of the K0.11 specification has a definition in Rocq with the meaning that the specification gives it. This is compared by a reader and not proved.
 2. **What was proved of them holds here too.** Each claim of K0.11 and each satisfying and failing instance is proved again in Rocq, without any axiom and without any function that the model leaves undefined. The one exception is `entry_generalises`, [below](#what-differs-from-the-lean-text).
-3. **The state is the machine's.** `Entry` and `Envelope` speak of the register file of the pinned model and of RAM as the proofs of K0.5 to K0.12 use them. `Entry` holds whatever the registers contain that it does not mention.
+3. **The state is the machine's.** `Entry` and `Envelope` speak of the register file of the pinned model and of RAM as the proofs of K0.5 to K0.12 use them, and of a `board` for the ten things that K0.2 observes and the model has no register for. `Entry` holds whatever the registers contain that it does not mention.
 4. The mandatory control of K0.11 has the same effect.
 
 No machine step, encoder, checker, image, cost or boot is claimed.
@@ -33,14 +33,15 @@ No machine step, encoder, checker, image, cost or boot is claimed.
 
 | Lean | Rocq | Why |
 | --- | --- | --- |
-| K0.2's `State`, with a field for each register that a loader can observe | `regs`, the model's register file. `memory`, a byte at every address. `board`, the ten things that K0.2 observes and the model has no register for: the number of harts, whether the ISA is the right one, the four access flags, the number and the grain of PMP entries, and the enable and threshold words of the PLIC | Nothing is left to transcribe |
+| K0.2's `State`, with a field for each register that a loader can observe | `regs`, the model's register file. `memory`, a byte at every address. `board`: the number of harts, whether the ISA is the right one, the four access flags, the number and the grain of PMP entries, and the enable and threshold words of the PLIC | No register is left to transcribe |
 | `mcounteren`, `mcountinhibit` and `mvendorid` have 64 bits | They have 32, as in the model | The upper halves do not exist |
 | An event selector is absent or zero | All 29 are zero | The model has all of them |
 | Free fields for `x1` to `x31`, `mtime`, the counters and the trap saves | Not mentioned | Every register that `Entry` leaves out is free |
-| `BootEnvelope` applied to the four pages read through the image | The same conditions, written with the image's page addresses in place | One definition less |
+| K0.2's `Entry` and `BootEnvelope`, applied to a view of the state through the image's four pages | The same conditions, written with the image's page addresses in place | No view to define |
 | `entry_generalises`: with K0.2's four pages at K0.2's four addresses, `Entry` is K0.2's | Not repeated. It compares with K0.2's Lean text | It stays proved for the Lean version, whose shape this one has |
 | Stores, grant tables, layouts, slot lengths and the clients' data are functions | They are records with one field for each argument. The access that a manifest requests stays a function | Two records are equal when their fields are, without an axiom. For the requested access `Shape` compares every value, and K2.2 has to state its round trip in the same way |
 | `linked_unique` says that the two images are equal | It says that they agree at every address and in their four page starts | Equality of functions needs an axiom |
+| `unseen_free` builds the store in which one cell changes | It takes any store that differs from the first in no other cell | The same claim, without a function that updates a store |
 | `K01.allowed` | `authorised`, with `authority_exact` and the three denials of K0.1 proved again | K0.1 is in Lean |
 | Short names such as `Case`, `Slot`, `Holds`, `allowed` | `GrantCase`, `ScheduleSlot`, `HoldsBytes`, `authorised` and so on. The names of the contract stay | Every name is unique across all machine proofs |
 
@@ -50,6 +51,7 @@ No machine step, encoder, checker, image, cost or boot is claimed.
 
 * **The definitions themselves.** A wrong one gives a correct theorem about the wrong thing.
 * **`board`.** The model has no register for these ten things, so only the check of the real board can support them. For two of them it has constants that agree: `sys_pmp_count` is 16, and `sys_pmp_grain` is 0, which means 4 bytes.
+* **The four access flags of `board`.** The model decides each access itself, from the PMP registers, `pma_regions`, `mstatus` and the privilege, and no flag has an effect on it. Under `Entry` its answer follows from the zero PMP entries and a premise on `pma_regions`. Under `Envelope` alone it does not: a locked PMP entry that forbids the fetch is compatible with `can_fetch = true`. K2.6 and K2.7 speak of every state in the envelope, so they have to state that the model grants what the flags say, as a reported premise about the platform, or put such a condition in place of the flags.
 * **The bytes of an image, and where there are none.** `image_byte` stands for what K0.4's extractor reads out of a file. The extractor and its proof are in Lean, so K2.5 will take the bytes and the gaps from what it prints, as the machine proofs of K0 do. With the derivation in Lean, as planned before, this link could have rested on the extractor's theorem. It is one kind of link, set up in K2.5 and used again in K5.12 and K6.5, in place of a hand copy in many rows.
 
 ## What this means for later rows
@@ -60,7 +62,7 @@ No machine step, encoder, checker, image, cost or boot is claimed.
 
 ## Control
 
-As in the [K0.11 specification](k11-spec.md#mandatory-control). In a disposable copy the shared condition on grants also requires that each grant **matches its request**. Require Rocq to accept the changed definitions and `matched_checked`, and to reject `mismatched_checked` in its last step, with `Unable to unify "true" with "false"` at that position. It means that the decision of `GrantsFormed` for this table is `false`. `Facts.v` and `Instances.v` are left out of that run, because they build on the rejected file.
+As in the [K0.11 specification](k11-spec.md#mandatory-control). In a disposable copy the shared condition on grants also requires that each grant **matches its request**. Require Rocq to accept the changed definitions and `matched_checked`, and to reject `mismatched_checked` in its last step, with `Unable to unify "true" with "false"` at that position. It means that the decision of `GrantsFormed` for this table is `false`. `Facts.v` and `Instances.v` are left out of that run, because the changed condition also breaks theorems in them, such as `mismatch_formed`.
 
 ## Checks
 

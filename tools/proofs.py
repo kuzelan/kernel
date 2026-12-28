@@ -33,6 +33,8 @@ STUCK = 2 * 60 * 60  # seconds for one file
 # Rocq itself refuses a Variable or Hypothesis outside a section, unless a file switches off that warning.
 UNPROVED = re.compile(r"\b(Axioms?|Parameters?|Conjectures?|Declare\s+Instance|Admitted|bypass_check|"
                       r"Unset\s+\w+\s+Checking|outside-section)\b")
+# The audit reads a theorem's name up to an apostrophe and would take the report of x for that of x'.
+PRIMED = re.compile(r"\b(?:Theorem|Lemma|Corollary|Proposition|Fact|Example|Remark)\s+\w+'")
 
 
 def stuck(signum, frame):
@@ -96,6 +98,7 @@ def build(step, files, control, commands, base, store, trial, fresh):
             path.write_text(source)
         k05.check_source(name, path, source)
         require(not UNPROVED.search(source), f"{name}: assumes something or switches off a check")
+        require(not PRIMED.search(source), f"{name}: a theorem's name has an apostrophe")
         signal.alarm(STUCK)
         entry, reject = store / key(argv, cwd, base), name in step.CONTROLS.get(control, ())
         require(not (reject and entry.exists()), f"{name}: the control leaves this proof valid")
