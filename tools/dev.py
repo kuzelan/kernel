@@ -401,6 +401,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     cmds = parser.add_subparsers(dest='action', required=True)
     cmds.add_parser('matrix')
+    cmds.add_parser('coverage')
     check = cmds.add_parser('check', allow_abbrev=False,
                             description='Without options, run the full handoff check.')
     selection = check.add_mutually_exclusive_group()
@@ -437,6 +438,9 @@ def main():
             print(f'{name} direct gates — {ids(steps, keys)}')
             print(f'  Including prerequisites — {ids(steps, closure(graph, keys))}')
         print(f'Whole release — {ids(steps, closure(graph, [FINAL]))}')
+    elif args.action == 'coverage':
+        import dev_coverage
+        print(dev_coverage.table(ROOT, steps, gates(steps), FINAL), end='')
     elif args.action == 'impact':
         print(impact(steps, args.step))
     elif args.action == 'packet':

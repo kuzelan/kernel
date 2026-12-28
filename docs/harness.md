@@ -22,6 +22,7 @@ Run `./dev` from the repository root with a POSIX shell, Git and Python 3.10 or 
 | `packet ID [--role ROLE [--brief]]` | Print the step, prerequisites and control. The brief role packet includes the trial input digest | Check the applicable evidence record for each prerequisite |
 | `impact ID` | Print the step and all its transitive dependants in document order | Include other affected work if the graph is incomplete. Reassess all steps when the common contract or tooling changes |
 | `matrix` | List M5 gates, their prerequisite closure and the whole K7.11 release closure | The order includes workflow dependencies. Review the actual theorem dependency graph separately |
+| `coverage` | Print the coverage table for `README.md` | Counts finished records and proved instructions. A branch shows the counts after its merge. `check` fails if the README has another table |
 | `trial ID KIND -- COMMAND ...` | Run one explicitly chosen command in a temporary copy and capture a local record | The kind labels the intended check. Inspect the actual output |
 | `verify K0.1` | Replay the finite user-mode memory model and its three negative controls with Lean | A match cannot approve a result. For K0.3 use the [pinned verifier](k03-tools.md#replay-the-candidate) |
 | `compare ID PATH --sha256 HEX` | Compare the current trial inputs to a pinned trial or K0.3 summary | Advisory. Review the actual changes and the prior evidence |
@@ -49,11 +50,32 @@ A checkpoint is one to three steps that are verified, reviewed and merged togeth
 | When | Required |
 | --- | --- |
 | Every step | Independent specification challenge before implementation. Witness, proof, each control with its named rejection, and restoration, using focused checks. Assumption report. Evidence record. A short read of the statement, change and record by a fresh independent reviewer. A separate commit when committing is authorised |
-| Checkpoint | Independent review of the whole change. Then one independent full run on the final candidate in a clean checkout, covering every step in it. Fresh builds, universal rechecks, controls, restoration, clean replay and `./dev check`. Then the PR, the maintainer’s review and merge |
+| Checkpoint | Independent review of the whole change. Then one independent full run on the final candidate in a clean checkout, covering every step in it. It compiles every new or changed proof and [loads the others](#reuse-compiled-proofs). It audits the assumption report of every proof and runs each control, its restoration and `./dev check`. Then the PR, the maintainer’s review and merge |
+| End of a stage, release, or a change of the model or the proof tools | The checkpoint's full run compiles every machine proof again and adds one universal recheck of all of them |
 
 * **Provisional until merge.** A later step may build on an earlier one in the same checkpoint. Work outside it waits for the merge, apart from experiments labelled provisional. If a later step changes an earlier one, repeat the affected step checks and have the change read again.
-* **[Universal rechecks](k03-tools.md#replay-the-candidate)** repeat every earlier machine proof, so they wait for the checkpoint. Run one earlier if a step changes the model, the external functions or how proofs depend on them.
+* **One [universal recheck](k03-tools.md#replay-the-candidate) per stage.** It repeats all machine proofs in one file, with the 83 functions that the model leaves undefined as variables. In between, every checkpoint audits the assumption report of each theorem. It lists the functions that the proof uses and shows that nothing else is unproved. Such a proof uses only the type of each function, so it holds for all functions of these types, and K0.3 showed that they exist. Only the recheck confirms this by machine. It alone compares which functions each finished theorem takes and checks the restated obligations, so report these as open until then. Run it earlier if a step changes the model, the undefined functions or how proofs depend on them. Every definition and theorem needs a name of its own across all machine proofs, or the one file does not compile. A clash, or a lack of memory for the one file, shows only at the end of the stage.
+* **Time decides nothing.** A slow proof is as good as a fast one. Give the time of each compiled proof in the PR, so that growth stays visible. Compare totals only between runs that compiled the same proofs, such as those with `--fresh`. Rocq sometimes never finishes, so `tools/proofs.py` stops a file after two hours. That leaves the result open and does not refute the proof. The limits of 8 GiB per process and 20 GiB of storage remain. The time limits in the K0 records and tools applied to K0 and stay there.
 * **One verifier.** Give the checkpoint a single command with phases that can run separately. Extend it for each step instead of copying the previous one.
+
+### Reuse compiled proofs
+
+[`tools/proofs.py`](../tools/proofs.py) checks the machine proofs of K0.5 to K0.12 and keeps each compiled proof in a store. It loads a proof when its source, its imports, the model, the flags and the tools all have the digests they had when it was compiled. Otherwise it compiles it. A step that adds machine proofs adds them to this command.
+
+```sh
+cache="$HOME/dev/kuzelan/kernel-k03-tools-v1/cache"
+lean=PATH_TO_THE_PINNED_LEAN
+store="$HOME/dev/kuzelan/kernel-proofs/draft"
+mkdir -p "$store"
+./dev trial K0.12 proof -- python3 -I -B tools/proofs.py "$cache" "$lean" "$store"
+./dev trial K0.12 mutation -- python3 -I -B tools/proofs.py "$cache" "$lean" "$store" --control width
+```
+
+* **Every run** links the images again, prints the output of every proof and audits its assumption report and examples, also for loaded proofs. It refuses a proof file with a word such as `Axiom` or `Admitted`, because the audit compares only the names of assumptions. The last two lines say how many proofs were loaded and which were compiled. Give them in the PR for each trial.
+* **A control** compiles only what its change reaches. Compare the names with those you expect. Its restoration has to print the same `proof` lines, with the key and object of each proof, as the clean run before it. Success alone is not enough, because the store may hold several good versions.
+* **Keep two stores.** Use `draft` during development. Only the independent full run uses `accepted`, so it compiles everything that no earlier full run has compiled. Start one run at a time on a store. A second one may stop with an error.
+* **`--fresh`** compiles every proof and requires the stored results again. Use it at the end of a stage.
+* **This is one part of the full run.** The checkpoint's verifier adds the pins of accepted files, the audit of each trial record, the comparisons between trials and with earlier runs, the Lean proofs, any comparison with QEMU, the other controls and `./dev check`. See [`tools/k12_verify.py`](../tools/k12_verify.py), which also has the universal recheck.
 
 ### Role packets
 
@@ -147,7 +169,7 @@ Check the reported run directories. Require the original matrix, the specific `c
 ## Running a trial
 
 * Prepare a packet and create the versioned evidence record at `evidence/<ID>.md` using the [record fields](proofs.md#record-format). Follow the [evidence ownership rules](ai-development.md#evidence-ownership). Keep independent specification review and final reproduction separate.
-* For each `witness`, `proof`, `mutation`, `restore` or `replay`, supply a reviewed noninteractive command explicitly. Make the mutation inside that one trial, with a versioned driver when possible. The harness never takes commands from the roadmap. Use reviewed time limits for expensive tools. The general `trial` command has no timeout.
+* For each `witness`, `proof`, `mutation`, `restore` or `replay`, supply a reviewed noninteractive command explicitly. Make the mutation inside that one trial, with a versioned driver when possible. The harness never takes commands from the roadmap. The general `trial` command has no timeout. Give a tool that can hang a guard of its own. A trial that it stops is inconclusive.
 * Use the repository root without Git directory, worktree or index overrides. Ensure the system temporary directory is outside the checkout. Every launch uses a new copy of tracked and nonignored untracked files from the working tree. It excludes Git history and local ignored outputs. A missing tracked file, symlink, submodule or special input can block copying. Global Git excludes may omit untracked files. Check that the input manifest covers every intended source, including the checker. Provide required external toolchains separately. The copy is removed on completion. Emit essential diagnostics to standard output or standard error.
 * Inspect the new `.evidence/<ID>-<kind>-*/` directory. It contains `packet.md`, the combined output in `output.log` and a `trial.json` record. A completed record includes input checksums and modes, command arguments, timestamps, harness Python version, raw process status and log checksum. Check that `state` is `finished`, `exit_code` matches the expected child status and the log shows the required semantic outcome.
 * A manifest describes the initial files only. Inspect the actual mutation, resolved tools, environment, proof scope, assumptions and output independently.

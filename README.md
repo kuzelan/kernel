@@ -8,6 +8,20 @@ The proposed kernel identifies the caller and reserves time for each client and 
 
 The maintainer has accepted [K0.1](evidence/K0.1.md) for a finite model of user-mode memory permissions, [K0.2](evidence/K0.2.md) for the [candidate machine specification](docs/k02-profile.md) and abstract handoff model, [K0.3](evidence/K0.3.md) for one linked RV64 ADDI, and [K0.4](evidence/K0.4.md#maintainer-decision) for host-side image extraction under load profile v1. The maintainer accepted [K0.5](evidence/K0.5.md#maintainer-decision) for a linked MRET and the first User instruction under the stated conditions in one Sail model fixture. In the same fixture [K0.6](evidence/K0.6.md) proves that a linked User ECALL then traps into a linked Machine handler. [K0.7](evidence/K0.7.md) follows that call through the handler and back to User, at every allowed base, with linked files at two of them. [K0.8](evidence/K0.8.md) compares those two files with one single-stepped QEMU run each, which is test evidence and not a proof about QEMU. In the Sail fixture [K0.9](evidence/K0.9.md) proves that linked code installs one protection window and that one User load it forbids traps without changing its destination register or memory. With the machine timer enabled in the same fixture [K0.10](evidence/K0.10.md) proves that one timer interrupt, arriving at any instruction boundary of a round trip like K0.7's with a handler that also serves the timer, is acknowledged once within a stated number of calls and changes nothing that the interrupted code can notice. Its clock rule belongs to the simulator and says nothing about real time. [K0.11](evidence/K0.11.md) defines in Lean what an accepted deployment, image and state are and proves that the premises shared with test images never require a grant to match its request. [K0.12](evidence/K0.12.md) covers one step of any of the seven load instructions in the same Sail model, under one fixed window and with any operands and alignment: two machine states that agree on what User may read, on the trap vector and on the other listed inputs show the same result, also when the load is denied or faults half-way. **There is no running kernel, verified kernel image or accepted M5 result yet.**
 
+### Coverage
+
+<!-- coverage: printed by ./dev coverage -->
+| Measure | Covered |
+| --- | --- |
+| Roadmap steps accepted | 12 of 90 |
+| Enabled instructions proved for any operands | 7 of 61, the loads |
+| Kernel code covered by a theorem | none, there is no kernel code yet |
+| Checks on the target machine | 0 of 16 |
+| M5 criteria | 0 of 5 |
+<!-- end of coverage -->
+
+The table counts what the merged records and proofs cover. It cannot tell whether a theorem says the right thing. K0.12 also sorts every 32-bit word into loads, other enabled instructions and illegal encodings, but only the loads have a proof of what they do, under one fixed protection window.
+
 In the K0.1 model, client A may write its own data. If A tries to read B’s private data, the permission check returns `false`. The [Lean proof](proof/k01/Authority.lean) covers all 90 combinations of three roles, three operations and ten objects. The theorem `authority_exact` shows that the decision function allows exactly the 14 permissions in a separately written list.
 
 One [negative control](evidence/K0.1.md#fixed-counterexamples) gave A permission to read B’s data while keeping the list fixed. Lean rejected the theorem for that precise mismatch. The proof concerns named objects. It leaves physical addresses, processor enforcement, calls, confidentiality and progress open.
