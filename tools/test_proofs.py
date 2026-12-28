@@ -144,7 +144,7 @@ class Store(unittest.TestCase):
         self.assertNotEqual(digest("aa rocq", "bb model"), digest("aa rocq", "cc model"))
 
     def test_own_assumptions_are_refused(self):
-        for line in ("Axiom plat_term_write : False.", "Admitted.", "#[bypass_check(guard)]", "Unset Guard Checking.",
+        for line in ("Axiom plat_term_write : False.", "Admitted.", "#[bypass_check(guard)]", "Unset  Guard\nChecking.",
                      'Set Warnings "-declaration-outside-section".'):
             with self.assertRaisesRegex(ValueError, "assumes something"):
                 self.build({"A": line})

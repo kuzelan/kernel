@@ -48,6 +48,8 @@ class Coverage(unittest.TestCase):
         self.assertIn('| 0 of 60, the loads |', self.table())
 
     def test_kernel_code_and_criteria_need_a_count(self):
+        (self.root / 'evidence/K7.3.md').write_text('Finished.\n', encoding='utf-8')
+        self.assertIn('| M5 criteria | 0 of 5 |', self.table())
         for key in ('K1.8', dev.FINAL):
             record = self.root / f'evidence/{key}.md'
             record.write_text('**Status: Provisional.**', encoding='utf-8')

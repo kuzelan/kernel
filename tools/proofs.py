@@ -30,8 +30,8 @@ import k12_verify
 STUCK = 2 * 60 * 60  # seconds for one file
 # The assumption reports are compared by name, so an axiom with the name of a model function would pass.
 # Rocq itself refuses a Variable or Hypothesis outside a section, unless a file switches off that warning.
-UNPROVED = re.compile(r"\b(Axioms?|Parameters?|Conjectures?|Declare Instance|Admitted|bypass_check|Unset \w+ Checking|"
-                      r"outside-section)\b")
+UNPROVED = re.compile(r"\b(Axioms?|Parameters?|Conjectures?|Declare\s+Instance|Admitted|bypass_check|"
+                      r"Unset\s+\w+\s+Checking|outside-section)\b")
 
 
 def stuck(signum, frame):
