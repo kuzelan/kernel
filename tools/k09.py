@@ -1,4 +1,4 @@
-"""Build one K0.9 trial inside a disposable ./dev copy. Use k09_verify.py for audit."""
+"""Build one K0.9 trial inside a disposable ./dev copy. Use k10_verify.py for audit."""
 
 import argparse
 from pathlib import Path
