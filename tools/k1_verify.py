@@ -32,15 +32,18 @@ PINS = {
     "proof/k1/Disjoint.v": "5553b514d1c69ba75fce1fe40882e01642f71123c1e713f0f4cb0a1da7ce93cd",
     "proof/k1/Napot.v": "dbb00708221843f3db085e30e615dc989e65f09181cc5aafb80bc1960eee525c",
     "proof/k1/Representable.v": "de8071d2645a870d487fb610c6d314122b0459b1a3fe81282d9f3607612e380f",
+    "proof/k1/Rights.v": "5989c37a0c3771df954d0c584d839eeab4c42440371d7f41b531d4dd74e3d2a7",
 }
 REQUIRED = {"tools/test_k1_rocq.py", "tools/test_k1_verify.py", *PINS}
 # Each phase is one trial, with its step and kind. A mutation has the name of its control.
-PHASES = {"proof": ("K1.4", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
+PHASES = {"proof": ("K1.5", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
           "wrap": ("K1.2", "mutation"), "touching": ("K1.3", "mutation"), "overlap": ("K1.3", "mutation"),
           "alias": ("K1.3", "mutation"), "shifted": ("K1.4", "mutation"), "uneven": ("K1.4", "mutation"),
           "small": ("K1.4", "mutation"), "oversized": ("K1.4", "mutation"), "strict": ("K1.4", "mutation"),
+          "executable": ("K1.5", "mutation"), "writeonly": ("K1.5", "mutation"), "locked": ("K1.5", "mutation"),
+          "readonly": ("K1.5", "mutation"), "overgrant": ("K1.5", "mutation"),
           "match": ("K0.11", "mutation"), "width": ("K0.12", "mutation"), "vector": ("K0.12", "mutation"),
-          "restore": ("K1.4", "restore")}
+          "restore": ("K1.5", "restore")}
 # The proofs that a control changes and Rocq still accepts. A control of K1 has none.
 REACHED = {"match": ("Shared", "Handoff"), **k12_verify.REACHED}
 NAMES = list(k1_rocq.THEOREMS)
