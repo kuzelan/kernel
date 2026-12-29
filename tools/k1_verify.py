@@ -1,0 +1,137 @@
+"""The checkpoints of stage K1. From the root of the checkout: python3 -I -B tools/k1_verify.py CACHE LEAN STORE.
+
+Every trial runs tools/proofs.py, which audits the proofs and checks the rejection that a control has to cause. This
+file checks what one trial cannot see: the pinned inputs, the trial records and the differences between the trials.
+"""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dev import ROOT, digest, require, snapshot, trial
+from dev_handoff import candidate, trial_result
+import k03_pins
+import k1_rocq
+import k10_externs
+import k11_rocq
+import k12_verify
+
+# The reviewed specification, definitions and tables of cases. A later row that changes one changes its digest here.
+PINS = {
+    "docs/k1-regions.md": "c30c59b5861c0fa69a768112114a4dff8b0033fb8067f2998d2b959c1f33fe7a",
+    "proof/k11/Shared.v": "f2f7e623a005b881dc92d4f4fcf2cfb66488f7219aa9561c17aad3197c02c486",
+    "proof/k1/Address.v": "fbab71c5932a920b60899af63977f98f72fd24cdbf0bfae858a775e4402452c3",
+    "proof/k1/Region.v": "432edb904307a2687290ff139f1f549f3fe2380a4080701eeb9a6ac68a00a3fb",
+    "proof/k1/Disjoint.v": "5553b514d1c69ba75fce1fe40882e01642f71123c1e713f0f4cb0a1da7ce93cd",
+}
+REQUIRED = {"tools/test_k1_rocq.py", "tools/test_k1_verify.py", *PINS}
+# Each phase is one trial, with its step and kind. A mutation has the name of its control.
+PHASES = {"proof": ("K1.3", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
+          "wrap": ("K1.2", "mutation"), "touching": ("K1.3", "mutation"), "overlap": ("K1.3", "mutation"),
+          "alias": ("K1.3", "mutation"), "match": ("K0.11", "mutation"), "width": ("K0.12", "mutation"),
+          "vector": ("K0.12", "mutation"), "restore": ("K1.3", "restore")}
+# The proofs that a control changes and Rocq still accepts. A control of K1 has none.
+REACHED = {"match": ("Shared", "Handoff"), **k12_verify.REACHED}
+NAMES = list(k1_rocq.THEOREMS)
+MODULES = {*k11_rocq.MODULES, *NAMES, *k12_verify.step(None).MODULES}
+# The proofs that a control breaks or leaves out.
+ABSENT = {"match": ("Sample", "Facts", "Instances", *NAMES),
+          **{name: (broken, *k10_externs.MODULES, "Once")
+             for name, (broken, _) in k12_verify.driver.CONTROLS.items()},
+          **{name: NAMES[NAMES.index(broken):] for name, (broken, *_) in k1_rocq.CONTROLS.items()}}
+# The names that a file of K1 declares: definitions and theorems, the constructor of a record and its fields.
+DECLARED = re.compile(r"^(?:Theorem|Lemma|Definition|Fixpoint|Inductive|Record|Class|Ltac)\s+(\w+)|"
+                      r":= (\w+)(?= \{)|[{;]\s*(\w+) :\s", re.M)
+
+
+def check_names(own, others):
+    """The recheck at the end of the stage puts all proofs in one file. So a name of K1 may stand nowhere else."""
+    names = [name for text in own for found in DECLARED.findall(text) for name in found if name]
+    used = {word for text in others for word in re.findall(r"\w+", text)}
+    clashes = sorted(name for name in set(names) if name in used or names.count(name) > 1)
+    require(not clashes, f"used before: {clashes}")
+
+
+def preflight(cache, lean):
+    inputs = k12_verify.preflight(cache, lean)
+    require(REQUIRED <= inputs.keys(), f"missing inputs: {REQUIRED - inputs.keys()}")
+    for name, pin in PINS.items():
+        require(inputs[name][0] == pin, "changed pinned input: " + name)
+    k03_pins.verify(cache)  # the reference tools, and not those of docs/replay.md
+    model = cache / k03_pins.CHECKED
+    check_names([Path(f"proof/k1/{name}.v").read_text() for name in NAMES],
+                [path.read_text() for path in (*Path("proof").glob("k[01]?/*.v"), *model.glob("*.v"))])
+    return inputs
+
+
+def run_phase(name, tools, inputs):
+    step, kind = PHASES[name]
+    control = ["--control", name] if kind == "mutation" else []
+    command = [sys.executable, "-I", "-B", "tools/proofs.py", *tools, *control]
+    status, run = trial(ROOT, step, kind, ["--", *command])
+    require(status == bool(control), f"{name}: exit {status}")
+    record, output = json.loads((run / "trial.json").read_text()), (run / "output.log").read_text()
+    trial_result(run / "trial.json", record, step)
+    require([record[field] for field in ("kind", "argv", "exit_code", "inputs")] == [kind, command, status, inputs],
+            f"{name}: the record is of another trial")
+    result = output.splitlines()[-2:]
+    require(re.fullmatch(r"\d+ loaded, \d+ compiled: .+\n\d+ assumption reports as expected in .+", "\n".join(result)),
+            f"{name}: did not reach the end")
+    print(*result, sep="\n", flush=True)
+    lines = re.findall(r"^proof .*", output, re.M)
+    proofs = dict(re.findall(r"^proof (\w+) ([0-9a-f]{64} [0-9a-f]{64})$", output, re.M))
+    require(len(proofs) == len(lines), f"{name}: a proof is listed twice or without its key and object")
+    return dict(run=run.name, exit=status, record_sha256=digest(run / "trial.json"), log_sha256=record["log_sha256"],
+                result=result, proofs=proofs)
+
+
+def compare(proofs):
+    """proofs has the key and object of each accepted proof, by phase. A control may change only what it reaches."""
+    clean = proofs["proof"]
+    require(clean.keys() == MODULES, f"expected other proofs than {sorted(clean)}")
+    require(proofs["restore"] == clean, "the restoration has other proofs")
+    for name in proofs.keys() - {"proof", "restore"}:
+        absent = clean.keys() - proofs[name].keys()
+        require(absent == set(ABSENT[name]), f"{name} left out {sorted(absent)}")
+        changed = {proof for proof, found in proofs[name].items() if found != clean[proof]}
+        require(changed == set(REACHED.get(name, ())), f"{name} changed {sorted(changed)}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for tool in ("cache", "lean", "store"):
+        parser.add_argument(tool, type=Path)
+    parser.add_argument("--phase", choices=PHASES, help="run this one trial, without any other check")
+    args = parser.parse_args()
+    os.umask(0o077)
+    tools = [str(args.cache), str(args.lean), str(args.store)]
+    inputs = preflight(args.cache, args.lean)
+    print(f"candidate {candidate(inputs)} ({len(inputs)} files)", flush=True)
+    if args.phase:
+        run_phase(args.phase, tools, inputs)
+        print(f"One {args.phase} trial matched. This is not the full run.")
+        return
+    trials = {name: run_phase(name, tools, inputs) for name in PHASES}
+    compare({name: found["proofs"] for name, found in trials.items()})
+    archive = Path(tempfile.mkdtemp(prefix="verify-k1-", dir=ROOT / ".evidence"))
+    with (archive / "check.log").open("w") as log:
+        subprocess.run(["./dev", "check"], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True)
+    require(snapshot(ROOT) == inputs, "candidate changed during verification")
+    summary = archive / "summary.json"
+    summary.write_text(json.dumps(dict(candidate_sha256=candidate(inputs), pins=PINS, trials=trials,
+                                       check_sha256=digest(archive / "check.log")), indent=2) + "\n")
+    print("All trials, their comparison and ./dev check matched.")
+    print(summary, digest(summary))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (Exception, KeyboardInterrupt) as exc:
+        sys.exit(f"K1 verification failed: {type(exc).__name__}: {exc}")

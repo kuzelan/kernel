@@ -100,7 +100,7 @@ Theorem parts_apart f L p q a : Fits f L -> in_part L p a -> in_part L q a -> p 
 Proof.
   intros [_ [_ [A _]]] [Lp Up] [Lq Uq]. assert (D : {p = q} + {p <> q}) by repeat decide equality.
   destruct D as [E|N]; [exact E |].
-  destruct (A p q N); lia.
+  unfold part_start, part_size in A. destruct (A p q N); lia.
 Qed.
 Theorem assemble_byte f L bytes p a : Fits f L -> in_part L p a ->
   image_byte (assemble L bytes) a = Some (pad (bytes p) (a - part_start L p)).
@@ -114,7 +114,8 @@ Theorem assemble_holds f L bytes : Fits f L -> (forall p, N.of_nat (length (byte
 Proof.
   intros F S. split; [|split].
   - intros p. split; [exact (S p) |]. intros j J.
-    rewrite (assemble_byte f L bytes p) by (exact F || (split; lia)). do 2 f_equal. lia.
+    rewrite (assemble_byte f L bytes p) by (exact F || (split; unfold part_start, part_size in *; lia)).
+    do 2 f_equal. lia.
   - intros a b. cbn [assemble image_byte]. destruct (part_at L a) as [q|] eqn:E; [| discriminate].
     apply find_some in E as [_ E]. exists q. apply holds_address_spec. exact E.
   - reflexivity.
@@ -242,6 +243,7 @@ Proof.
   assert (One : forall J J' b, Linked T P C J -> Linked T P C J' -> image_byte J a = Some b ->
     image_byte J' a = Some b).
   { intros J J' b [H [O _]] [H' _] E. destruct (O a b E) as [p [Lo Hi]].
+    fold (part_start (candidate_layout C) p) (part_size (candidate_layout C) p) in Lo, Hi.
     destruct (H p) as [_ B], (H' p) as [_ B'].
     assert (J0 : a - part_start (candidate_layout C) p < part_size (candidate_layout C) p) by lia.
     specialize (B _ J0). specialize (B' _ J0).

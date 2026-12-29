@@ -99,6 +99,7 @@ Definition page_part (r : Page) : Part :=
   match r with BootPage => Boot | ScratchPage => Scratch | StackPage => Stack | InputPage => Input end.
 
 Record Extent := extent { extent_start : N; extent_size : N }.
+Definition in_extent (e : Extent) (a : N) : Prop := extent_start e <= a /\ a < extent_start e + extent_size e.
 Record Layout := {
   boot_at : Extent; text_at : Extent; fixed_at : Extent; state_at : Extent; stack_at : Extent; scratch_at : Extent;
   input_at : Extent; store_at : Extent; grants_at : Extent;
@@ -113,7 +114,7 @@ Definition place_of (L : Layout) (p : Part) : Extent :=
   end.
 Definition part_start (L : Layout) (p : Part) : N := extent_start (place_of L p).
 Definition part_size (L : Layout) (p : Part) : N := extent_size (place_of L p).
-Definition in_part (L : Layout) (p : Part) (a : N) : Prop := part_start L p <= a /\ a < part_start L p + part_size L p.
+Definition in_part (L : Layout) (p : Part) (a : N) : Prop := in_extent (place_of L p) a.
 
 (* K0.2's RAM below the FDT. *)
 Definition ram_base : N := 0x80000000.

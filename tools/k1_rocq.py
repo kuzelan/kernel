@@ -1,0 +1,70 @@
+"""The definitions, checks and proofs of stage K1, among the machine proofs that tools/proofs.py checks."""
+
+from pathlib import Path
+
+from k03_verify import require
+import k11_rocq
+
+PROOF = Path("build/k1")
+# The files in import order, with every theorem that has to be there.
+THEOREMS = {
+    "Address": """address_answers address_width address_value_bits physical_exact physical_total plus_exact
+        high_bit_compared high_bit_dropped""",
+    "Region": "region_answers region_exact region_bytes part_region",
+    "Disjoint": """disjoint_answers share_exact split_exact ranges_exact disjoint_exact reserved_regions
+        reserved_exact fits_disjoint unaliased_none unaliased_device aliased_parts""",
+}
+# Each file has one table of cases with these fixed answers.
+ANSWERS = {
+    "Address": "[Some 0; Some 2147483648; Some 72057594037927935; None; None; None]",
+    "Region": "[true; true; true; false; false; false]",
+    "Disjoint": "[true; true; true; true; true; false; false; false; false]",
+}
+TABLE = "Proof. vm_compute. reflexivity. Qed."
+# The file of each control, its one change there and the answers that the changed check gives.
+CONTROLS = {
+    "unchecked": ("Address", "if a <? address_space then", "if true then", "[Some 0; Some 2147483648; "
+                  "Some 72057594037927935; Some 72057594037927936; Some 72057596185411584; Some 2147483648]"),
+    "empty": ("Region", "(0 <? extent_size e) && ", "", "[true; true; true; true; false; false]"),
+    "wrap": ("Region", "extent_end e <=? address_space", "extent_end e mod 2 ^ 64 <=? address_space",
+             "[true; true; true; false; false; true]"),
+    "touching": ("Disjoint", "(extent_start y) <? N.min", "(extent_start y) <=? N.min",
+                 "[true; false; false; false; false; false; false; false; false]"),
+    "overlap": ("Disjoint", "(extent_start y) <? N.min", "(extent_start y) + 1 <? N.min",
+                "[true; true; true; true; true; true; false; false; false]"),
+    "alias": ("Disjoint", "fold_left (fun l r => flat_map (split_at r) l) m [x].", "[x].",
+              "[true; true; true; true; true; false; false; true; true]"),
+}
+
+
+def sources(control):
+    """A control leaves out the files after the one that it breaks. The one of K0.11 breaks what all of these import."""
+    names = list(THEOREMS)
+    if control == "match":
+        return {}
+    if control not in CONTROLS:
+        return {name: Path(f"proof/k1/{name}.v").read_text() for name in names}
+    broken, old, new, _ = CONTROLS[control]
+    found = {name: Path(f"proof/k1/{name}.v").read_text() for name in names[:names.index(broken) + 1]}
+    require(found[broken].count(old) == 1, "expected one place to change")
+    found[broken] = found[broken].replace(old, new)
+    return found
+
+
+def rejection(control, name, source, code, output):
+    """Accept only that the table of the file has the predicted answers instead of the fixed ones."""
+    lines = source.splitlines()
+    require(lines.count(TABLE) == 1, "missing fixed table")
+    start = TABLE.index("reflexivity")
+    wanted = (f'File "./{name}.v", line {lines.index(TABLE) + 1}, characters {start}-{start + 11}: Error: '
+              f'Unable to unify "{ANSWERS[name]}" with "{CONTROLS[control][3]}".')
+    require(code == 1 and " ".join(output.split()) == wanted, f"{name}: expected only the table to fail")
+
+
+def add(verifier, control):
+    """Put these files in front of the others. They import the definitions of K0.11, which have to come first."""
+    own = sources(control)
+    broken = CONTROLS[control][0] if control in CONTROLS else None
+    closed = [theorem for name in own if name != broken for theorem in THEOREMS[name].split()]
+    return k11_rocq.join(verifier, PROOF, own, ["-R", "../k11", "K11", "-R", ".", "K1"], closed,
+                         {name: (change[0],) for name, change in CONTROLS.items()}, rejection)

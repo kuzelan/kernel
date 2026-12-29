@@ -1,4 +1,4 @@
-"""Check the machine proofs of K0.5 to K0.12 and K0.11's definitions in a disposable ./dev copy. Compile what is new.
+"""Check the machine proofs from K0.5 on and K0.11's definitions in a disposable ./dev copy. Compile what is new.
 
 STORE keeps each compiled proof and its output under a digest of all that it depends on: source, imports, model,
 flags and tools. The output is audited in every run, whether the proof was compiled or loaded.
@@ -25,6 +25,7 @@ import k05
 import k05_externs
 import k05_image
 from k06_verify import direct
+import k1_rocq
 import k11_rocq
 import k12_verify
 
@@ -162,8 +163,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("cache", "lean", "store"):
         parser.add_argument(name, type=Path)
-    parser.add_argument("--control", choices=("match", *k12_verify.driver.CONTROLS),
-                        help="apply the control of K0.11 or one of K0.12's")
+    parser.add_argument("--control", choices=("match", *k12_verify.driver.CONTROLS, *k1_rocq.CONTROLS),
+                        help="apply the control of K0.11, one of K0.12's or one of stage K1")
     parser.add_argument("--fresh", action="store_true", help="compile every proof and compare it with the store")
     args = parser.parse_args()
     paths = args.cache, args.lean, args.store
@@ -175,8 +176,9 @@ def main():
     k03.BUILD.mkdir()
     trial = k03.Trial(args.cache)
     trial.roots.append(args.store.resolve())
-    prior = k12_verify.step(None if args.control == "match" else args.control)
-    return replay(k11_rocq.add(prior, args.control), *paths, args.control, trial, args.fresh)
+    prior = k12_verify.step(args.control if args.control in k12_verify.driver.CONTROLS else None)
+    verifier = k11_rocq.add(k1_rocq.add(prior, args.control), args.control)
+    return replay(verifier, *paths, args.control, trial, args.fresh)
 
 
 if __name__ == "__main__":

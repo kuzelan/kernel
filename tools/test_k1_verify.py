@@ -1,0 +1,48 @@
+"""The comparisons of the K1 verifier, with made-up trials. No proof is checked in these tests."""
+
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import k1_rocq
+import k1_verify
+
+
+class Verifier(unittest.TestCase):
+    def test_every_control_has_a_phase(self):
+        mutations = {name for name, (_, kind) in k1_verify.PHASES.items() if kind == "mutation"}
+        self.assertEqual(mutations, {"match", *k1_verify.k12_verify.driver.CONTROLS, *k1_rocq.CONTROLS})
+
+    def test_a_trial_may_differ_only_where_its_control_reaches(self):
+        clean = dict.fromkeys(k1_verify.MODULES, "key object")
+        broken = {name: found for name, found in clean.items() if name not in ("Region", "Disjoint")}
+        changed = {name: found for name, found in clean.items() if name not in k1_verify.ABSENT["match"]}
+        changed.update(Shared="new object", Handoff="new object")
+        k1_verify.compare({"proof": clean, "empty": broken, "match": changed, "restore": clean})
+        for name, found, message in [
+                ("empty", {**broken, "Address": "new object"}, "empty changed"),
+                ("empty", {**broken, "Region": "key object"}, "empty left out"),
+                ("empty", {"Address": "key object"}, "empty left out"),
+                ("match", {**changed, "Handoff": "key object"}, "match changed")]:
+            with self.assertRaisesRegex(ValueError, message):
+                k1_verify.compare({"proof": clean, name: found, "restore": clean})
+        for found in (broken, {**clean, "Region": "key other"}):
+            with self.assertRaisesRegex(ValueError, "restoration"):
+                k1_verify.compare({"proof": clean, "restore": found})
+        with self.assertRaisesRegex(ValueError, "expected other proofs"):
+            k1_verify.compare({"proof": broken, "restore": broken})
+
+    def test_a_name_may_not_be_used_twice(self):
+        others = ["Record Extent := extent { start : N; size : N }.\nDefinition space : N := 0."]
+        k1_verify.check_names(["Definition mine : N := 0.", "Lemma other : True."], others)
+        for text in ("Record Mine := extent { a : N }.", "Record Mine := mine { size : N }.", "Lemma space : True.",
+                     "Lemma N : True."):  # The others use N and do not declare it.
+            with self.assertRaisesRegex(ValueError, "used before"):
+                k1_verify.check_names([text], others)
+        with self.assertRaisesRegex(ValueError, "used before"):
+            k1_verify.check_names(["Definition mine : N := 0.", "Theorem mine : True."], others)
+
+
+if __name__ == "__main__":
+    unittest.main()
