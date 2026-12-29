@@ -4,6 +4,8 @@ Kuzelan Kernel studies how to isolate two mutually distrustful clients that shar
 
 The proposed kernel identifies the caller and reserves time for each client and the service. The service checks which cells the caller may read. The [kernel contract](docs/contract.md) defines what a client can observe, including registers, memory, faults and replies, and the machine assumptions needed to bound reply times.
 
+Kuzelan's [other research](https://github.com/kuzelan/kuzelan) builds on the seL4 microkernel. This repository works towards a separate kernel of our own, which uses no seL4 code and inherits no seL4 proofs.
+
 ## What has been proved
 
 The maintainer has accepted [K0.1](evidence/K0.1.md) for a finite model of user-mode memory permissions, [K0.2](evidence/K0.2.md) for the [candidate machine specification](docs/k02-profile.md) and abstract handoff model, [K0.3](evidence/K0.3.md) for one linked RV64 ADDI, and [K0.4](evidence/K0.4.md#maintainer-decision) for host-side image extraction under load profile v1. The maintainer accepted [K0.5](evidence/K0.5.md#maintainer-decision) for a linked MRET and the first User instruction under the stated conditions in one Sail model fixture. In the same fixture [K0.6](evidence/K0.6.md) proves that a linked User ECALL then traps into a linked Machine handler. [K0.7](evidence/K0.7.md) follows that call through the handler and back to User, at every allowed base, with linked files at two of them. [K0.8](evidence/K0.8.md) compares those two files with one single-stepped QEMU run each, which is test evidence and not a proof about QEMU. In the Sail fixture [K0.9](evidence/K0.9.md) proves that linked code installs one protection window and that one User load it forbids traps without changing its destination register or memory. With the machine timer enabled in the same fixture [K0.10](evidence/K0.10.md) proves that one timer interrupt, arriving at any instruction boundary of a round trip like K0.7's with a handler that also serves the timer, is acknowledged once within a stated number of calls and changes nothing that the interrupted code can notice. Its clock rule belongs to the simulator and says nothing about real time. [K0.11](evidence/K0.11.md) defines what an accepted deployment, image and state are and proves that the premises shared with test images never require a grant to match its request. Its definitions are now [in Rocq](docs/k11-rocq.md), for direct use by the machine proofs from K1 on. [K0.12](evidence/K0.12.md) covers one step of any of the seven load instructions in the same Sail model, under one fixed window and with any operands and alignment: two machine states that agree on what User may read, on the trap vector and on the other listed inputs show the same result, also when the load is denied or faults half-way. **There is no running kernel, verified kernel image or accepted M5 result yet.**
@@ -50,12 +52,29 @@ Run these commands from the repository root with a POSIX shell, Git and Python 3
 ./dev matrix
 ```
 
-`check --structure` validates the roadmap. `packet` prints a step’s requirements, prerequisites and control. `matrix` lists the declared dependencies of each M5 criterion and the final release. None of these commands checks a Lean proof or approves a result.
+`check --structure` validates the roadmap. `packet` prints a step’s requirements, prerequisites and control. `matrix` lists the declared dependencies of each M5 criterion and the final release. None of these commands checks a proof or approves a result.
+
+Replaying K0.1 and K0.2 needs an ARM64 Mac and the [pinned Lean release](evidence/K0.1.md#reproduction). **Most later steps are not yet set up to replay on other machines.** Many of their scripts accept only the Python on the maintainer’s Mac, by digest. The Rocq checks also need an [installation](docs/k03-tools.md#offline-rebuild) whose digests depend on the install path and the host, and its installer needs a collection of source archives that is not published. A setup with other digests needs its own review.
 
 ## Contributing
 
+Questions, counterexamples and corrections are welcome as issues. Code and proofs from outside are not accepted yet. Report a suspected vulnerability [privately](https://github.com/kuzelan/.github/blob/main/SECURITY.md).
+
 Use [focused checks](docs/harness.md#coordinator-workflow) during development. At each [checkpoint](docs/harness.md#checkpoints) an independent reviewer runs the full verification, including `./dev check`, once on the final candidate. The maintainer reviews the PR and its evidence. The merge itself records approval.
 
-Keep the implementation, executable specification, proofs, image builder, service and replay scripts together so reviewers can trace changes from instructions to proofs. Version the reproduction instructions, expected results and review records. Keep raw logs private under `.evidence/`. Record provenance and check licensing before importing source code.
+“Independent” means that the reviewer did not write the change. It does not mean a person. So far the independent reviews and the reviewers’ runs come from [separate AI sessions](docs/ai-development.md#independent-review). They use the same machine, the same tools and often the same model family as the work they check, so errors common to both remain possible. The maintainer is a person and decides on every merge.
+
+Keep the implementation, executable specification, proofs, image builder, service and replay scripts together so reviewers can trace changes from instructions to proofs. Version the reproduction instructions, expected results and review records. Keep raw logs private under `.evidence/`. The records cite unpublished logs and review reports by path and digest. Record provenance in [the third-party list](THIRD_PARTY.md) and check licensing before importing source code.
 
 See the [project instructions](AGENTS.md), [development harness](docs/harness.md), [proof and review rules](docs/proofs.md) and [AI development principles](docs/ai-development.md).
+
+## Licensing
+
+Copyright © 2026 Kuzelan contributors.
+
+| Material | Licence |
+| --- | --- |
+| Code, proofs, tests and configuration | [BSD-2-Clause](LICENSE) |
+| Documentation, meaning all Markdown files | [CC BY 4.0](LICENSES/CC-BY-4.0.txt) |
+
+Two files contain more than short fragments from other projects. The [third-party list](THIRD_PARTY.md) names them and has their notices. [REUSE.toml](REUSE.toml) maps the files to licence identifiers.
