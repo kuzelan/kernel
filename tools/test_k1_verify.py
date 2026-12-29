@@ -16,7 +16,7 @@ class Verifier(unittest.TestCase):
 
     def test_a_trial_may_differ_only_where_its_control_reaches(self):
         clean = dict.fromkeys(k1_verify.MODULES, "key object")
-        broken = {name: found for name, found in clean.items() if name not in ("Region", "Disjoint")}
+        broken = {name: found for name, found in clean.items() if name not in k1_verify.NAMES[1:]}
         changed = {name: found for name, found in clean.items() if name not in k1_verify.ABSENT["match"]}
         changed.update(Shared="new object", Handoff="new object")
         k1_verify.compare({"proof": clean, "empty": broken, "match": changed, "restore": clean})

@@ -22,20 +22,25 @@ import k10_externs
 import k11_rocq
 import k12_verify
 
-# The reviewed specification, definitions and tables of cases. A later row that changes one changes its digest here.
+# The reviewed specifications, definitions and tables of cases. A later row that changes one changes its digest here.
 PINS = {
     "docs/k1-regions.md": "c30c59b5861c0fa69a768112114a4dff8b0033fb8067f2998d2b959c1f33fe7a",
+    "docs/k1-entries.md": "d052b54c28186d5ec6d762e7637d27b43ce4e8cc591476de0b4ccb7d56f85ce7",
     "proof/k11/Shared.v": "f2f7e623a005b881dc92d4f4fcf2cfb66488f7219aa9561c17aad3197c02c486",
     "proof/k1/Address.v": "fbab71c5932a920b60899af63977f98f72fd24cdbf0bfae858a775e4402452c3",
     "proof/k1/Region.v": "432edb904307a2687290ff139f1f549f3fe2380a4080701eeb9a6ac68a00a3fb",
     "proof/k1/Disjoint.v": "5553b514d1c69ba75fce1fe40882e01642f71123c1e713f0f4cb0a1da7ce93cd",
+    "proof/k1/Napot.v": "dbb00708221843f3db085e30e615dc989e65f09181cc5aafb80bc1960eee525c",
+    "proof/k1/Representable.v": "de8071d2645a870d487fb610c6d314122b0459b1a3fe81282d9f3607612e380f",
 }
 REQUIRED = {"tools/test_k1_rocq.py", "tools/test_k1_verify.py", *PINS}
 # Each phase is one trial, with its step and kind. A mutation has the name of its control.
-PHASES = {"proof": ("K1.3", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
+PHASES = {"proof": ("K1.4", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
           "wrap": ("K1.2", "mutation"), "touching": ("K1.3", "mutation"), "overlap": ("K1.3", "mutation"),
-          "alias": ("K1.3", "mutation"), "match": ("K0.11", "mutation"), "width": ("K0.12", "mutation"),
-          "vector": ("K0.12", "mutation"), "restore": ("K1.3", "restore")}
+          "alias": ("K1.3", "mutation"), "shifted": ("K1.4", "mutation"), "uneven": ("K1.4", "mutation"),
+          "small": ("K1.4", "mutation"), "oversized": ("K1.4", "mutation"), "strict": ("K1.4", "mutation"),
+          "match": ("K0.11", "mutation"), "width": ("K0.12", "mutation"), "vector": ("K0.12", "mutation"),
+          "restore": ("K1.4", "restore")}
 # The proofs that a control changes and Rocq still accepts. A control of K1 has none.
 REACHED = {"match": ("Shared", "Handoff"), **k12_verify.REACHED}
 NAMES = list(k1_rocq.THEOREMS)

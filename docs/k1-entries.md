@@ -16,9 +16,9 @@ Both checks are functions that compute, for the encoder of K1.6 and the layout c
 
 | File in `proof/k1` | Content | Imports |
 | --- | --- | --- |
-| `Napot.v` | What a NAPOT entry of the model matches, for every value that a write can keep. General results without a check | `Address.v`, `Shared.v` |
-| `Representable.v` | K1.4 | `Napot.v`, `Region.v` |
-| `Rights.v` | K1.5 | `Representable.v` |
+| `Napot.v` | What a NAPOT entry of the model matches, for every value that a write can keep. General results without a check | `Shared.v` |
+| `Representable.v` | K1.4 | `Address.v`, `Region.v`, `Napot.v`, `Shared.v` |
+| `Rights.v` | K1.5 | `Napot.v`, `Representable.v`, `Shared.v` |
 
 `window_any` in `proof/k12/Guard.v` proves the match for one window of 4 KiB. `Napot.v` is the second use of that result and proves it for every size. The K0 file stays as it is. Regions are the `Extent`s that pass [`is_region`](k1-regions.md#k12--regions). There is no new type.
 
