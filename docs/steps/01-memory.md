@@ -25,9 +25,8 @@ Use [RISC-V Machine-Level ISA 1.12 §§3.7.1–3.7.2](https://docs.riscv.org/ref
 | K1.11 | K1.10 | Add a phase marker, machine-only scratch and a contained path for failure at each write, readback or fence boundary. | For every prefix, pending interrupts cannot cause premature user entry. Unexpected machine exceptions cannot return through a partially installed window. | Start at each failure branch with its minimum preconditions. Inject failures before and after the final readback. |
 | K1.12 | K1.11 | Expose one checked switch interface with explicit commit and failure outcomes. | Induct over arbitrary finite switch histories, including repeated roles and failures. Every committed window matches its subject. Failure permits no further user execution until reset. | Cycle A→S→B→A and repeat with an omitted deactivation. |
 
-**[Checkpoints](../harness.md#checkpoints).** K1.1–K1.3 define addresses, regions and disjointness, with [one specification](../k1-regions.md). The rest is a plan and no commitment:
+**[Checkpoints](../harness.md#checkpoints).** K1.1–K1.3 define addresses, regions and disjointness, with [one specification](../k1-regions.md). K1.4–K1.5 say which regions and rights one PMP entry can express, also with [one specification](../k1-entries.md). The rest is a plan and no commitment:
 
-* K1.4–K1.5: which regions and rights one PMP entry can express.
 * K1.6–K1.7: the encoder and its independent decoder. K2.3 waits for this merge.
 * K1.8: the first linked kernel routine, on its own.
 * K1.9: what a whole window allows, including accesses across a boundary.
