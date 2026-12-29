@@ -1,0 +1,23 @@
+version = 1
+
+# A later entry replaces an earlier one for the files it matches.
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 Kuzelan contributors"
+SPDX-License-Identifier = "BSD-2-Clause"
+
+[[annotations]]
+path = "**.md"
+SPDX-FileCopyrightText = "2026 Kuzelan contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# Both contain text from other projects. THIRD_PARTY.md has the full notices.
+[[annotations]]
+path = "proof/k03/sail.patch"
+SPDX-FileCopyrightText = ["2013-2025 The Sail authors", "2026 Kuzelan contributors"]
+SPDX-License-Identifier = "BSD-2-Clause"
+
+[[annotations]]
+path = "proof/k03/Config.v"
+SPDX-FileCopyrightText = ["2017-2025 The Sail RISC-V model authors", "2026 Kuzelan contributors"]
+SPDX-License-Identifier = "BSD-2-Clause"
