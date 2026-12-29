@@ -15,13 +15,17 @@ class Verifier(unittest.TestCase):
         self.assertEqual(mutations, {"match", *k1_verify.k12_verify.driver.CONTROLS, *k1_rocq.CONTROLS})
 
     def test_a_trial_may_differ_only_where_its_control_reaches(self):
-        clean = {name: "key object" for name in ("Shared", "Handoff", "Sample", "Address", "Region")}
-        broken = {"Address": "key object"}
+        clean = {name: "key object"
+                 for name in ("Shared", "Handoff", "Sample", "Facts", "Instances", *k1_rocq.THEOREMS)}
+        broken = {name: found for name, found in clean.items() if name not in ("Region", "Disjoint")}
         changed = {"Shared": "new object", "Handoff": "new object"}
         k1_verify.compare({"proof": clean, "empty": broken, "match": changed, "restore": clean})
-        for name, found in [("empty", {"Address": "new object"}), ("match", {**changed, "Address": "new object"}),
-                            ("match", {**changed, "Handoff": "key object"})]:
-            with self.assertRaisesRegex(ValueError, f"{name} changed"):
+        for name, found, message in [
+                ("empty", {**broken, "Address": "new object"}, "empty changed"),
+                ("empty", {**broken, "Region": "key object"}, "empty left out"),
+                ("empty", {"Address": "key object"}, "empty left out"),
+                ("match", {**changed, "Handoff": "key object"}, "match changed")]:
+            with self.assertRaisesRegex(ValueError, message):
                 k1_verify.compare({"proof": clean, name: found, "restore": clean})
         for found in (broken, {**clean, "Region": "key other"}):
             with self.assertRaisesRegex(ValueError, "restoration"):

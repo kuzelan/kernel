@@ -32,7 +32,7 @@ Definition disjoint_regions (m : list Mirror) (x y : Extent) : bool :=
 
 (* K0.2's physical map: all that a layout may not use, up to the end of the address space. *)
 Definition ram_end : N := 0x88000000.
-Definition reserved : list Extent := [from_to 0 ram_base; from_to fdt ram_end; from_to ram_end address_space].
+Definition reserved_ranges : list Extent := [from_to 0 ram_base; from_to fdt ram_end; from_to ram_end address_space].
 
 (* A device that answers the next eight addresses too, and a board that shows its RAM again at 4 GiB. *)
 Definition sample_device : Extent := extent 0x10000000 8.
@@ -41,7 +41,7 @@ Definition device_twice : list Mirror := [mirror device_double (extent_start sam
 Definition ram_twice : list Mirror := [mirror (extent 0x100000000 0x8000000) ram_base].
 Definition ram_page (n : N) : Extent := extent (ram_base + 4096 * n) 4096.
 (* The nine cases of the specification: five times disjoint, then an overlap of one byte, a range in the unused end of
-   a page, a device and its double, and RAM that appears twice. The three controls of K1.3 have to fail here. *)
+   a page, a device's double and the device, and RAM twice. The three controls of K1.3 have to fail here. *)
 Theorem disjoint_answers :
   map (fun '(m, x, y) => disjoint_regions m x y)
     [([], ram_page 0, ram_page 2);
@@ -51,7 +51,7 @@ Theorem disjoint_answers :
      (device_twice, ram_page 0, from_to 0 ram_base);
      ([], ram_page 0, extent (ram_base + 4095) 4096);
      ([], ram_page 0, extent (ram_base + 4088) 8);
-     (device_twice, sample_device, device_double);
+     (device_twice, device_double, sample_device);
      (ram_twice, ram_page 0, from_to ram_end address_space)] =
   [true; true; true; true; true; false; false; false; false].
 Proof. vm_compute. reflexivity. Qed.
@@ -104,14 +104,16 @@ Proof.
     apply (D a b A B). congruence.
 Qed.
 
-(* The reserved ranges are regions, and the last one ends with the address space. *)
+(* The reserved ranges are regions, and the last one ends with the address space. The numbers are those of K0.2's
+   physical map, so a wrong constant in the shared definitions fails here. *)
 Theorem reserved_regions :
-  map (fun r => (is_region r, extent_end r)) reserved = [(true, ram_base); (true, ram_end); (true, address_space)].
+  map (fun r => (is_region r, extent_end r)) reserved_ranges = [(true, 0x80000000); (true, 0x88000000); (true, 2 ^ 56)].
 Proof. reflexivity. Qed.
 Theorem reserved_exact a :
-  (exists r, In r reserved /\ in_extent r a) <-> a < address_space /\ ~ (ram_base <= a < fdt).
+  (exists r, In r reserved_ranges /\ in_extent r a) <-> a < 2 ^ 56 /\ ~ (0x80000000 <= a < 0x87e00000).
 Proof.
-  unfold reserved, in_extent. rewrite address_width. unfold ram_base, fdt, ram_end. split.
+  unfold reserved_ranges, in_extent. rewrite address_width. change (2 ^ 56) with 0x100000000000000.
+  unfold ram_base, fdt, ram_end. split.
   - intros [r [[<- | [<- | [<- | []]]] R]]; cbn in R; lia.
   - intros [A N]. destruct (N.ltb_spec a 0x80000000), (N.ltb_spec a 0x88000000);
       eexists; (split; [| shelve]); [left | left | right; left | right; right; left]; reflexivity.
@@ -123,7 +125,7 @@ Definition Unaliased (m : list Mirror) : Prop :=
   forall a b, ram_base <= a < fdt -> b < address_space -> byte_reached m b = byte_reached m a -> b = a.
 Theorem fits_disjoint f L m : Fits f L -> Unaliased m ->
   (forall p q, p <> q -> disjoint_regions m (place_of L p) (place_of L q) = true) /\
-  forall p r, In r reserved -> disjoint_regions m (place_of L p) r = true.
+  forall p r, In r reserved_ranges -> disjoint_regions m (place_of L p) r = true.
 Proof.
   intros [_ [W [G _]]] U. unfold part_start, part_size in *. assert (T : fdt < address_space) by reflexivity.
   assert (I : forall p a, in_extent (place_of L p) a -> ram_base <= a < fdt)
@@ -131,8 +133,8 @@ Proof.
   split; [intros p q N | intros p r R]; apply disjoint_exact; intros a b A B E; symmetry in E;
     pose proof (I p a A) as J.
   - apply U in E; [| exact J | specialize (I q b B); lia]. subst b. destruct (G p q N), A, B; lia.
-  - assert (K : exists r, In r reserved /\ in_extent r b) by eauto. apply reserved_exact in K as [B' O].
-    apply U in E; [| exact J | exact B']. subst b. contradiction.
+  - assert (K : exists r, In r reserved_ranges /\ in_extent r b) by eauto. apply reserved_exact in K as [B' O].
+    apply U in E; [| exact J | exact B']. subst b. exact (O J).
 Qed.
 (* It holds without mirrors and with a device that appears twice. Where the RAM of one part shows that of another it
    fails, and so does the conclusion. *)

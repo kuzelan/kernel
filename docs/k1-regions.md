@@ -9,7 +9,7 @@ One specification for the first checkpoint of stage K1. It covers definitions, t
 1. **K1.1, addresses.** The conversion accepts a number exactly if it is below 2^56, the profile's limit. The address of the pinned model that it returns stands for that same number. Adding to an address gives the exact sum, or no address.
 2. **K1.2, regions.** A range passes the check exactly if it has at least one byte and every byte of it has a physical address. Its bytes are then its start plus each offset below its size, and nothing else. Its end may be 2^56, which is no address.
 3. **K1.3, disjointness.** For any two ranges and any [list of aliases](#address-decoding), the test says yes exactly if no address of the one reaches the same physical byte as an address of the other.
-4. **Every layout that `Fits` passes the test.** On a board without a second address for the RAM below the device tree, its parts are pairwise disjoint, and each is disjoint from all that the profile reserves.
+4. **Layouts that `Fits`.** On a board where no second address below 2^56 reaches the RAM below the device tree, the parts of every such layout are pairwise disjoint by the test, and each is disjoint from all that the profile reserves.
 
 All three checks accept everything that they should, so a check that always says no does not meet the claim.
 
@@ -87,7 +87,7 @@ There is no new type. A region is an `Extent` that passes `is_region`. The end i
 
 ### Address decoding
 
-The pinned model decides from the whole address what answers a request, and a request to RAM carries the whole address. So two different RAM addresses are two different bytes there. If the test only compared numbers, the row's words "after address decoding" would say nothing. A real board may answer several addresses with one byte. So decoding is an argument of the test: a list of mirrors, each of which sends the addresses of one range to those of another.
+The pinned model decides from the whole address what answers a request, and a request to RAM carries the whole address. The answer comes from outside the model, and our proofs assume that RAM answers with the byte of exactly that address. So nothing there has two addresses. If the test only compared numbers, the row's words "after address decoding" would say nothing. A real board may answer several addresses with one byte. So decoding is an argument of the test: a list of mirrors, each of which sends the addresses of one range to those of another.
 
 ```coq
 Record Mirror := mirror { mirror_at : Extent; mirror_of : N }.
@@ -97,7 +97,7 @@ Definition redirect (r : Mirror) (a : N) : N :=
 Definition byte_reached (m : list Mirror) (a : N) : N := fold_left (fun b r => redirect r b) m a.
 ```
 
-`byte_reached m a` is the number of the byte that address `a` reaches. The mirrors apply once each, in the order of the list, so a mirror that points into another one has to come before it. With the empty list every address reaches the byte of its own number. That is RAM in the pinned model, and the board that the profile requires.
+`byte_reached m a` is the number of the byte that address `a` reaches. The mirrors apply once each, in the order of the list, so a mirror that points into another one has to come before it. With the empty list every address reaches the byte of its own number. That is how our proofs read RAM, and the board that the profile requires.
 
 **The list is a statement about a board, and it is trusted.** The theorem is about every list. Which list is right for a board can only be checked on that board, and that check stays open.
 
@@ -125,17 +125,17 @@ Subtraction of numbers stops at 0, so a piece that does not exist is an empty ra
 | Theorem | Statement |
 | --- | --- |
 | `disjoint_exact` | `disjoint_regions m x y = true <-> forall a b, in_extent x a -> in_extent y b -> byte_reached m a <> byte_reached m b`, for every `m`, `x` and `y`. They need not be regions |
-| `reserved_exact` | An address is in one of the `reserved` ranges exactly if it is below 2^56 and outside `[ram_base, fdt)`. `reserved_regions`: all three are regions, and the last ends at 2^56 |
+| `reserved_exact` | An address is in one of the `reserved_ranges` exactly if it is below 2^56 and outside `[0x80000000, 0x87e00000)`. `reserved_regions`: all three are regions, and they end at 0x80000000, 0x88000000 and 2^56. The numbers are written out, so a wrong constant in `Shared.v` fails here |
 | `fits_disjoint` | If `Fits f L` and `Unaliased m`, then every two different parts of `L` are disjoint by the test, and so is each part from each reserved range |
 
 ```coq
 Definition ram_end : N := 0x88000000.
-Definition reserved : list Extent := [from_to 0 ram_base; from_to fdt ram_end; from_to ram_end address_space].
+Definition reserved_ranges : list Extent := [from_to 0 ram_base; from_to fdt ram_end; from_to ram_end address_space].
 Definition Unaliased (m : list Mirror) : Prop :=
   forall a b, ram_base <= a < fdt -> b < address_space -> byte_reached m b = byte_reached m a -> b = a.
 ```
 
-`reserved` is the profile's [physical map](k02-profile.md#physical-map): all devices and holes, the device tree and everything above RAM. `Unaliased` says that no second address below 2^56 reaches the RAM that a layout may use. Devices may repeat. It is a part of what the profile requires. The rest, that a board has no aliases at 2^56 or above, stays a separate requirement. **Both are external premises and claimed for no board.**
+`reserved_ranges` are those of the profile's [physical map](k02-profile.md#physical-map): all devices and holes, the device tree and everything above RAM. `Unaliased` says that no second address below 2^56 reaches the RAM that a layout may use. It is a part of what the profile requires. The rest stays a separate requirement: no device that answers at two addresses, and no aliases at 2^56 or above. **Both are external premises and claimed for no board.**
 
 * It can hold. `unaliased_none`: without mirrors. `unaliased_device`: with a device whose registers appear twice.
 * Without any such premise `fits_disjoint` would be false. `aliased_parts`: K0.11's example layout fits. On a board where the page of B's data shows that of A, `Unaliased` fails and the test says that the two parts are not disjoint. Without the mirror it says that they are.
@@ -173,12 +173,12 @@ Each file has one table of cases with fixed answers, before its general theorems
 | 5 | Double | Page 0, all below `ram_base` | yes | **no** | same | same |
 | 6 | None | Page 0, 4 KiB from its last byte on | no | same | **yes** | same |
 | 7 | None | Page 0, its last 8 bytes | no | same | same | same |
-| 8 | Double | The device, its double | no | same | same | **yes** |
+| 8 | Double | The device's double, the device | no | same | same | **yes** |
 | 9 | RAM twice | Page 0, all from `ram_end` to 2^56 | no | same | same | **yes** |
 
 * `touching`: in `share_byte`, `<?` becomes `<=?`. This test is too strict.
 * `overlap`: in `share_byte`, the left side gets `+ 1`. This test misses one byte.
-* `alias`: the body of `ranges_reached` becomes `[x]`, for both ranges. This test ignores decoding.
+* `alias`: the body of `ranges_reached` becomes `[x]`, for both ranges. This test ignores decoding. Case 8 has its alias in the first range and case 9 in the second, so a test that decodes only one of them fails too.
 
 The message is `Unable to unify "[fixed answers]" with "[changed answers]"` at the `reflexivity` of the table. The tool compares it in full, with the line.
 
