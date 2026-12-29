@@ -251,7 +251,7 @@ def replay(args, trial):
     prepare(args.cache, switch, model)
     python = [sys.executable, "-I", "-B"]
     link = Path("tools/k03_link.py")
-    identify(link, "dd7d41125a571789756499c117076d92d8d1c3ac602866f02d8127a45db169a9")
+    identify(link, "bbb2a468bb3dd295ca18ad9e09f7f8921552edd0cd9c78e0096ba86a0695a8bd")
     trial.run("link", [*python, link, zig] + (["--mutate"] if args.mutate else []))
     word = bind_word()
     rocq = [switch / "bin/rocq", "c", "-q", "-R"]

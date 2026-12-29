@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from host import LEAN, ZIG, peak_rss
 
 FIRST = "4035bc3e702b033c9c35d918313252a72d81591c3abe839d55ece11474d72126"
+MULTI = "a8d770792625d2ebce251ed729570a023f60c52223e94172b087ab84fc1baac3"
 SRC = Path("proof/k04")
 OUT = Path("build/k04")
 OPTIONS = ["-j1", "-t0", "-DwarningAsError=true"]
@@ -101,6 +102,8 @@ def trial(args, deadline):
     if len(first) != 4312 or hashlib.sha256(first).hexdigest() != FIRST:
         raise ValueError("K0.3 ELF changed")
     multi = link(args.zig, "multi", "k04", deadline)
+    if hashlib.sha256(multi).hexdigest() != MULTI:
+        raise ValueError("K0.4 ELF changed")
     subject = bytearray(multi)
     if args.move:
         for p in (136, 144):  # second p_vaddr and p_paddr only

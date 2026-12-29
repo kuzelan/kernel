@@ -2,16 +2,16 @@
 
 [README](../README.md) · [Proof rules](proofs.md) · [Harness](harness.md) · [Reference tools](k03-tools.md)
 
-You can check the proofs of K0.1 to K0.12 on ARM64 macOS or x86-64 Linux. Everything comes from public sources. Use a checkout of this repository and run all commands from its root.
+You can check the proofs of K0.1 to K0.12 on ARM64 macOS or x86-64 Linux. Everything comes from public sources. Use a clean checkout of this repository and run all commands from its root.
 
 ## Install these first
 
 | System | Packages |
 | --- | --- |
 | ARM64 macOS | The Xcode command line tools, and `gmp`, `opam`, `pkgconf`, `python` and `z3` from Homebrew |
-| x86-64 Linux, with the names of Debian and Ubuntu | `bubblewrap`, `build-essential`, `curl`, `git`, `libgmp-dev`, `opam`, `pkg-config`, `python3`, `rsync`, `unzip`, `xz-utils` and `z3` |
+| x86-64 Linux, with the names of Debian and Ubuntu | `bubblewrap`, `build-essential`, `curl`, `git`, `libgmp-dev`, `opam`, `pkg-config`, `procps`, `python3`, `rsync`, `unzip`, `xz-utils` and `z3` |
 
-Python has to be 3.12 or later and opam 2.1 or later. Allow 5 GB of disk space and 8 GB of memory.
+Python has to be 3.12 or later and opam 2.1 or later. Allow 10 GB of disk space and 8 GB of memory.
 
 ## Build the tools
 
@@ -28,15 +28,18 @@ The [setup](../tools/replay_setup.py) downloads Lean 4.24.0 and Zig 0.14.1 as re
 
 ```sh
 lean="$tools/lean/bin/lean"
+zig=$(echo "$tools"/cache/binutils/*/zig)
 mkdir "$tools/proofs"
-"$lean" -DwarningAsError=true proof/k01/Authority.lean
-"$lean" -DwarningAsError=true proof/k02/Profile.lean
+./dev trial K0.11 replay -- python3 -I -B tools/k11.py "$tools/cache" "$lean"
 ./dev trial K0.3 replay -- python3 -I -B tools/k03.py "$tools/cache" --universal
-./dev trial K0.4 replay -- python3 -I -B tools/k04.py "$lean" "$tools"/cache/binutils/*/zig
+./dev trial K0.4 replay -- python3 -I -B tools/k04.py "$lean" "$zig"
+for n in 5 6 7; do
+  ./dev trial K0.$n replay -- sh -c "mkdir -p build/k0$n && python3 -I -B tools/k0${n}_image.py '$lean' '$zig'"
+done
 ./dev trial K0.12 replay -- python3 -I -B tools/proofs.py "$tools/cache" "$lean" "$tools/proofs"
 ```
 
-Each command has to exit with status 0. The last one checks K0.5 to K0.12 and ends its log with two lines like these.
+Each trial has to print `Process exit 0`. The first one checks the Lean proofs of K0.1, K0.2 and K0.11. The loop checks what Lean proves about the linked programs of K0.5 to K0.7. The last trial checks the machine proofs of K0.5 to K0.12 and ends its log with two lines like these.
 
 ```text
 0 loaded, 53 compiled: Shared Handoff Sample ...
@@ -54,11 +57,11 @@ Then see a wrong claim fail. This control removes the instruction LD from the ta
 ## What this shows
 
 * **Lean and Rocq accept the proofs on your machine.** The commands also compare what each machine proof assumes, the examples it computes and the linked files with fixed expectations. The [records](../evidence/) state what the proofs mean and what they leave open.
-* **The inputs are the same as in the records.** The proof sources come from your checkout. The digests of the released programs, the text of the generated model and the linked files are fixed in the scripts. The sources of the tools are fixed by commit or checksum.
-* **The tools that you build have digests of their own,** because they contain paths and differ between systems. The setup records these digests in `cache/built.json`. Later runs stop if the tools or the compiled model no longer match them.
+* **The inputs are the same as in the records.** The proof sources come from your checkout. The digests of the released programs, the text of the generated model and the linked files are fixed in the scripts. The sources of the tools are fixed by commit or checksum. Python, Z3, opam and the compiler come from your system and are not fixed.
+* **What you build has digests of its own,** because it contains paths and differs between systems. The setup records those of Rocq, its libraries and the compiled model in `cache/built.json`. Later runs stop if one of them no longer matches. The other built programs, such as Sail, only help to produce these files and the fixed text of the model.
 * **You still trust** the tools, their sources, your compiler and your machine. A replay shows nothing about real processors.
 
-Three checks remain on the maintainer’s machine: the comparison with QEMU in K0.8, which is no proof, the [recheck of all machine proofs in one file](harness.md#checkpoints) and the verifiers that audit whole runs. A replay elsewhere confirms a result, but a [checkpoint](harness.md#checkpoints) still needs its run with the reference tools.
+Some checks remain on the maintainer’s machine: the comparison with QEMU in K0.8, which is no proof, the [recheck of all machine proofs in one file](harness.md#checkpoints), the controls of K0.1, K0.2 and K0.5 to K0.10, and the verifiers that audit whole runs. A replay elsewhere confirms a result, but a [checkpoint](harness.md#checkpoints) still needs its run with the reference tools.
 
 ## Where this has been run
 

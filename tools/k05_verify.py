@@ -26,11 +26,11 @@ import k05_externs as universal
 FROZEN = "7889cf04f6fecfbb0c95076f054d5a7cbc279da2797288bf4776d7d4d4d886db"
 PHASES = ("proof", "mutation", "restore")
 PINS = {
-    "tools/k03.py": "179768c4eda98926d403074703a9c5b06a6121f21ec34db9ca668d43613344f2",
+    "tools/k03.py": "927c0342ffbaedc4e41e456f63e24adabe61314ae3e1f76956e542f7a299c264",
     "tools/k03_pins.py": "b90f64c806b577490b5caa011ec7b4c6e4622e27f0ba0eb7f0782c146393b677",
     "tools/k03_verify.py": "0256c609a5377c1d7843597fb1e5e0679ea91d5d003ba3898972637e700103bc",
     "tools/k03_externs.py": "02470714d8830dc98fa37f3e01474b8372ca5b0e4c8ef8aa96c2365853bb73a3",
-    "tools/k04_verify.py": "c013423b31a62384ff9b2170cced42d5c432c15e3ce2a3e83b50eb4e23fb25e7",
+    "tools/k04_verify.py": "a9003833d57dd34ef38cce0d583403bc164b5e584b5a15f738cc461f2fabdb19",
     "proof/k03/Config.v": k03.CONFIG,
     "proof/k05/Effects.v": "568a105daba15234d570a53b32377a9aa44d68bde7ccde34e691346842c5054b",
     "proof/k05/Fixture.v": "74f40042c334d24900c04d7b558f1c69cea962b5068521c10023bc3ac4235ed3",

@@ -54,7 +54,7 @@ Run these commands from the repository root with a POSIX shell, Git and Python 3
 
 `check --structure` validates the roadmap. `packet` prints a step’s requirements, prerequisites and control. `matrix` lists the declared dependencies of each M5 criterion and the final release. None of these commands checks a proof or approves a result.
 
-To check the proofs, [replay them on your own machine](docs/replay.md). You need ARM64 macOS or x86-64 Linux, and all tools are built from public sources. The comparison with QEMU in K0.8, the recheck of all machine proofs in one file and the verifiers that audit whole runs still need the maintainer’s machine.
+To check the proofs, [replay them on your own machine](docs/replay.md). You need ARM64 macOS or x86-64 Linux, and all tools come from public sources. Some [other checks](docs/replay.md#what-this-shows), such as the comparison with QEMU in K0.8, still need the maintainer’s machine.
 
 ## Contributing
 

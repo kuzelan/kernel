@@ -16,6 +16,7 @@ import sys
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
+import dev
 import host
 import k03
 import k03_compile
@@ -41,7 +42,7 @@ BUILT = (SWITCH / "bin/rocq", SWITCH / "lib/coq", SWITCH / "lib/rocq-runtime",
          *(CHECKED / name for name in ("Config.vo", "riscv_extras.vo", "rv64d_types.vo", "rv64d.vo")))
 NEEDED = "cc curl git make opam patch pkg-config rsync tar unzip z3".split()
 if host.SYSTEM[0] == "Linux":
-    NEEDED += ["bwrap", "xz"]
+    NEEDED += ["bwrap", "ps", "xz"]
 
 
 def run(*command, **options):
@@ -70,6 +71,8 @@ def install(folder):
     (deps / "bin/z3").symlink_to(shutil.which("z3"))
 
     # Another OCaml or Rocq installation of this user has to stay out of the build, and unchanged.
+    active = f"{os.environ.get('OPAM_SWITCH_PREFIX')}/bin"
+    os.environ["PATH"] = os.pathsep.join(part for part in os.environ["PATH"].split(os.pathsep) if part != active)
     for name in list(os.environ):
         if re.match("OPAM|O?CAML|COQ|ROCQ|DUNE|SAIL", name):
             del os.environ[name]
@@ -115,6 +118,7 @@ def main():
         parser.error("not installed: " + " ".join(absent))
     if TOOLS.parent in folder.parents:
         parser.error("expected a folder outside the checkout")
+    dev.check_git(TOOLS.parent)  # Settings such as GIT_DIR would send the downloads into another repository.
     folder.mkdir(mode=0o700)
     install(folder)
     model(folder / "cache")

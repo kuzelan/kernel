@@ -19,7 +19,7 @@ import k04
 
 LINKED = Path("build/k05/Linked.v")
 PINS = {
-    "tools/k04.py": "91f5c72dcc577c3b804ca8cb363d76b9ba0df85a0a730f24d7468cc69837a405",
+    "tools/k04.py": "70d9c4c391760cbd9260adabfb30f1a91c5d28803538937715aee0ebe76dc281",
     "proof/k04/Image.lean": "fec2a94bc16b8bafb978004411c923f318a9a151303a4ad25c96eb0953cb07f4",
     "proof/k04/Main.lean": "fcaffe8436a85b01a49f25e621cf5d15a5a532d9f70f0df3c02c859a9044e8c7",
 }
