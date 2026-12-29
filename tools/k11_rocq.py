@@ -66,29 +66,32 @@ def rejection(source, code, output):
             '2-9:\nError: Unable to unify "true" with "false".\n\n', "expected only the grant part to fail")
 
 
-def add(verifier, control):
-    """verifier has the names that proofs.replay needs for the other proofs. Return the same names for all proofs."""
-    step, own = verifier.driver, sources(control)
+def join(verifier, folder, own, libraries, closed, controls, reject):
+    """Put the files of `own` in front of the proofs of verifier, which has the names that proofs.replay needs.
+
+    Return the same names for all of them. No theorem in `closed` may use anything unproved, not even a function of
+    the model.
+    """
+    step = verifier.driver
 
     def command(name, cache, lean, root):
         if name not in own:
             return step.command(name, cache, lean, root)
-        return PROOF, [cache / SWITCH / "bin/rocq", "c", "-q", "-R", root / k05.MODEL, "Riscv", "-R", ".", "K11",
-                       name + ".v"]
+        return folder, [cache / SWITCH / "bin/rocq", "c", "-q", "-R", root / k05.MODEL, "Riscv", *libraries,
+                        name + ".v"]
 
-    def reject(control, name, source, code, output):
-        if name in own:
-            rejection(source, code, output)
-        else:
-            step.rejection(control, name, source, code, output)
-
-    def dependencies(arguments, control):
-        """No theorem about the definitions may use anything unproved, not even a function of the model."""
-        # The control rejects the first file with theorems and leaves out the others.
-        closed = [] if control == "match" else THEOREMS
-        return verifier.dependencies(arguments, control) | dict.fromkeys(closed, set())
+    def rejected(control, name, source, code, output):
+        (reject if name in own else step.rejection)(control, name, source, code, output)
 
     driver = SimpleNamespace(**vars(step) | dict(
-        CONTROLS={**step.CONTROLS, "match": ("Sample",)}, FOLDERS=(PROOF, *step.FOLDERS), command=command,
-        sources=lambda *linked: own | step.sources(*linked), rejection=reject))
-    return SimpleNamespace(driver=driver, MODULES=(*own, *verifier.MODULES), dependencies=dependencies)
+        CONTROLS={**step.CONTROLS, **controls}, FOLDERS=(folder, *step.FOLDERS), command=command,
+        sources=lambda *linked: own | step.sources(*linked), rejection=rejected))
+    return SimpleNamespace(
+        driver=driver, MODULES=(*own, *verifier.MODULES),
+        dependencies=lambda *args: verifier.dependencies(*args) | dict.fromkeys(closed, set()))
+
+
+def add(verifier, control):
+    # The control rejects the first file with theorems and leaves out the others.
+    return join(verifier, PROOF, sources(control), ["-R", ".", "K11"], [] if control == "match" else THEOREMS,
+                {"match": ("Sample",)}, lambda control, name, *found: rejection(*found))
