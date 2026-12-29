@@ -15,7 +15,7 @@ Python has to be 3.12 or later and opam 2.1 or later. Allow 10 GB of disk space 
 
 ## Build the tools
 
-Give the setup a new folder outside the checkout. Its path must have no spaces.
+Give the setup a new folder outside the checkout. Its path must have no spaces or quotes.
 
 ```sh
 tools="$HOME/kuzelan-tools"
@@ -56,7 +56,7 @@ Then see a wrong claim fail. This control removes the instruction LD from the ta
 
 ## What this shows
 
-* **Lean and Rocq accept the proofs on your machine.** The commands also compare what each machine proof assumes, the examples it computes and the linked files with fixed expectations. The [records](../evidence/) state what the proofs mean and what they leave open.
+* **Lean and Rocq accept the proofs on your machine.** The commands also compare the linked files, and from K0.5 on what each machine proof assumes and the examples it computes, with fixed expectations. For K0.3 they compare the assumptions of the main theorems, and check that the others assume nothing except functions that the model leaves undefined. The [records](../evidence/) state what the proofs mean and what they leave open.
 * **The inputs are the same as in the records.** The proof sources come from your checkout. The digests of the released programs, the text of the generated model and the linked files are fixed in the scripts. The sources of the tools are fixed by commit or checksum. Python, Z3, opam and the compiler come from your system and are not fixed.
 * **What you build has digests of its own,** because it contains paths and differs between systems. The setup records those of Rocq, its libraries and the compiled model in `cache/built.json`. Later runs stop if one of them no longer matches. The other built programs, such as Sail, only help to produce these files and the fixed text of the model.
 * **You still trust** the tools, their sources, your compiler and your machine. A replay shows nothing about real processors.
