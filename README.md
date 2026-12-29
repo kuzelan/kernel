@@ -4,7 +4,7 @@ Kuzelan Kernel studies how to isolate two mutually distrustful clients that shar
 
 The proposed kernel identifies the caller and reserves time for each client and the service. The service checks which cells the caller may read. The [kernel contract](docs/contract.md) defines what a client can observe, including registers, memory, faults and replies, and the machine assumptions needed to bound reply times.
 
-Kuzelan's [other research](https://github.com/kuzelan/kuzelan) builds on the seL4 microkernel. This is a separate kernel of our own. It uses no seL4 code and inherits no seL4 proofs.
+Kuzelan's [other research](https://github.com/kuzelan/kuzelan) builds on the seL4 microkernel. This repository works towards a separate kernel of our own, which uses no seL4 code and inherits no seL4 proofs.
 
 ## What has been proved
 
@@ -54,7 +54,7 @@ Run these commands from the repository root with a POSIX shell, Git and Python 3
 
 `check --structure` validates the roadmap. `packet` prints a step’s requirements, prerequisites and control. `matrix` lists the declared dependencies of each M5 criterion and the final release. None of these commands checks a proof or approves a result.
 
-Replaying the proofs currently needs an ARM64 Mac with the pinned tools for [Lean](evidence/K0.1.md#reproduction) and [Rocq](docs/k03-tools.md).
+The proofs of K0.1 and K0.2 replay on any ARM64 Mac with the [pinned Lean release](evidence/K0.1.md#reproduction). **The later steps do not yet replay on another machine as they are.** Their scripts check digests of Python and the installed [proof tools](docs/k03-tools.md) on the maintainer’s ARM64 Mac, and those [depend on the install path and the host](docs/k03-tools.md#offline-rebuild). The offline installer also needs a collection of source archives that is not published. To replay these steps elsewhere, rebuild the tools and replace the digests.
 
 ## Contributing
 
@@ -62,7 +62,7 @@ Questions, counterexamples and corrections are welcome as issues. Code and proof
 
 Use [focused checks](docs/harness.md#coordinator-workflow) during development. At each [checkpoint](docs/harness.md#checkpoints) an independent reviewer runs the full verification, including `./dev check`, once on the final candidate. The maintainer reviews the PR and its evidence. The merge itself records approval.
 
-“Independent” means that the reviewer did not write the change. It does not mean a person. So far these reviews and full runs come from [separate AI sessions](docs/ai-development.md#independent-review). The maintainer is a person and decides on every merge.
+“Independent” means that the reviewer did not write the change. It does not mean a person. So far the independent reviews and the reviewers’ runs come from [separate AI sessions](docs/ai-development.md#independent-review). They use the same machine, the same tools and often the same model family as the work they check, so errors common to both remain possible. The maintainer is a person and decides on every merge.
 
 Keep the implementation, executable specification, proofs, image builder, service and replay scripts together so reviewers can trace changes from instructions to proofs. Version the reproduction instructions, expected results and review records. Keep raw logs private under `.evidence/`. The records cite unpublished logs and review reports by path and digest. Record provenance in [the third-party list](THIRD_PARTY.md) and check licensing before importing source code.
 
@@ -77,4 +77,4 @@ Copyright © 2026 Kuzelan contributors.
 | Code, proofs, tests and configuration | [BSD-2-Clause](LICENSE) |
 | Documentation, meaning all Markdown files | [CC BY 4.0](LICENSES/CC-BY-4.0.txt) |
 
-Two files contain text from other projects. The [third-party list](THIRD_PARTY.md) names them and has their notices. [REUSE.toml](REUSE.toml) gives the licence of each file in machine-readable form.
+Two files contain more than short fragments from other projects. The [third-party list](THIRD_PARTY.md) names them and has their notices. [REUSE.toml](REUSE.toml) gives the same in machine-readable form.

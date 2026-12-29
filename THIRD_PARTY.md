@@ -1,21 +1,23 @@
 # Third-party material
 
-The [project licences](README.md#licensing) cover Kuzelan's own work. Two files also contain text from other projects. Both projects use the BSD 2-Clause licence.
+The [project licences](README.md#licensing) cover Kuzelan's own work. Two files also contain more than short fragments from other projects. Both projects use the BSD 2-Clause licence.
 
 | File | Contains | Taken from |
 | --- | --- | --- |
-| [sail.patch](proof/k03/sail.patch) | A few lines of the function that the patch changes | `src/sail_coq_backend/pretty_print_coq.ml` in [Sail 0.20.3](https://github.com/rems-project/sail/blob/0.20.3/src/sail_coq_backend/pretty_print_coq.ml) |
+| [sail.patch](proof/k03/sail.patch) | A change to one function, with the original lines around it | `src/sail_coq_backend/pretty_print_coq.ml` in [Sail 0.20.3](https://github.com/rems-project/sail/blob/0.20.3/src/sail_coq_backend/pretty_print_coq.ml) |
 | [Config.v](proof/k03/Config.v) | The list `k03_regions`, as Sail prints it for our configuration | [Sail RISC-V model 0.17.1](https://github.com/riscv/sail-riscv/tree/0.17.1) |
 
-[k03_compile.py](tools/k03_compile.py) and [k03-sail.md](docs/k03-sail.md) quote short pieces of the same sources.
+Tools and proofs also repeat short pieces of the same sources, because they edit them or reason about them, for example [k03_compile.py](tools/k03_compile.py), [Compare.v](proof/k12/Compare.v) and [Witness.v](proof/k03/Witness.v). [k09-spec.md](docs/k09-spec.md) quotes one sentence of the RISC-V privileged manual.
 
-The checks also use Sail, the RISC-V model, Rocq, Lean, QEMU and an assembler. The repository contains none of them, and none of the generated models or images. They are installed separately and keep their own terms. Check the notices of every included part before distributing a tool, a generated model or an image.
+The checks also use other tools and libraries, among them Sail, the RISC-V model, Rocq, Lean, Zig and QEMU. The repository contains none of them, and none of the generated models or images. They are installed separately and keep their own terms. Check the notices of every included part before distributing a tool, a generated model or an image.
 
 ## Notices
 
-Keep these with any copy of the two files.
+Keep these with any copy of that text.
 
-Sail:
+<!-- REUSE-IgnoreStart -->
+
+[Sail](https://github.com/rems-project/sail/blob/0.20.3/LICENSE):
 
 ```text
 Copyright (c) 2013-2025
@@ -39,7 +41,7 @@ Copyright (c) 2013-2025
 All rights reserved.
 ```
 
-Sail RISC-V model:
+[Sail RISC-V model](https://github.com/riscv/sail-riscv/blob/0.17.1/LICENCE):
 
 ```text
 Copyright (c) 2017-2025
@@ -116,3 +118,5 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT
 OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 SUCH DAMAGE.
 ```
+
+<!-- REUSE-IgnoreEnd -->

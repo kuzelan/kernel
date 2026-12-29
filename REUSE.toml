@@ -11,7 +11,7 @@ path = "**.md"
 SPDX-FileCopyrightText = "2026 Kuzelan contributors"
 SPDX-License-Identifier = "CC-BY-4.0"
 
-# Both contain text from other projects. THIRD_PARTY.md has the full notices.
+# Both contain text from other projects. THIRD_PARTY.md has the notices.
 [[annotations]]
 path = "proof/k03/sail.patch"
 SPDX-FileCopyrightText = ["2013-2025 The Sail authors", "2026 Kuzelan contributors"]
