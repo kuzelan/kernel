@@ -1,4 +1,4 @@
-"""Check the machine proofs of K0.5 to K0.12 inside a disposable ./dev copy. Compile only those the store lacks.
+"""Check the machine proofs of K0.5 to K0.12 and K0.11's definitions in a disposable ./dev copy. Compile what is new.
 
 STORE keeps each compiled proof and its output under a digest of all that it depends on: source, imports, model,
 flags and tools. The output is audited in every run, whether the proof was compiled or loaded.
@@ -25,6 +25,7 @@ import k05
 import k05_externs
 import k05_image
 from k06_verify import direct
+import k11_rocq
 import k12_verify
 
 STUCK = 2 * 60 * 60  # seconds for one file
@@ -32,6 +33,8 @@ STUCK = 2 * 60 * 60  # seconds for one file
 # Rocq itself refuses a Variable or Hypothesis outside a section, unless a file switches off that warning.
 UNPROVED = re.compile(r"\b(Axioms?|Parameters?|Conjectures?|Declare\s+Instance|Admitted|bypass_check|"
                       r"Unset\s+\w+\s+Checking|outside-section)\b")
+# The audit reads a theorem's name up to an apostrophe and would take the report of x for that of x'.
+PRIMED = re.compile(r"\b(?:Theorem|Lemma|Corollary|Proposition|Fact|Example|Remark)\s+\w+'")
 
 
 def stuck(signum, frame):
@@ -95,6 +98,7 @@ def build(step, files, control, commands, base, store, trial, fresh):
             path.write_text(source)
         k05.check_source(name, path, source)
         require(not UNPROVED.search(source), f"{name}: assumes something or switches off a check")
+        require(not PRIMED.search(source), f"{name}: a theorem's name has an apostrophe")
         signal.alarm(STUCK)
         entry, reject = store / key(argv, cwd, base), name in step.CONTROLS.get(control, ())
         require(not (reject and entry.exists()), f"{name}: the control leaves this proof valid")
@@ -158,7 +162,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("cache", "lean", "store"):
         parser.add_argument(name, type=Path)
-    parser.add_argument("--control", choices=k12_verify.driver.CONTROLS, help="apply one of K0.12's controls")
+    parser.add_argument("--control", choices=("match", *k12_verify.driver.CONTROLS),
+                        help="apply the control of K0.11 or one of K0.12's")
     parser.add_argument("--fresh", action="store_true", help="compile every proof and compare it with the store")
     args = parser.parse_args()
     paths = args.cache, args.lean, args.store
@@ -170,7 +175,8 @@ def main():
     k03.BUILD.mkdir()
     trial = k03.Trial(args.cache)
     trial.roots.append(args.store.resolve())
-    return replay(k12_verify.step(args.control), *paths, args.control, trial, args.fresh)
+    prior = k12_verify.step(None if args.control == "match" else args.control)
+    return replay(k11_rocq.add(prior, args.control), *paths, args.control, trial, args.fresh)
 
 
 if __name__ == "__main__":

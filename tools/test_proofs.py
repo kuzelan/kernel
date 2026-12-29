@@ -150,6 +150,11 @@ class Store(unittest.TestCase):
                 self.build({"A": line})
         self.build({"A": "(* Checking *) Print Assumptions one."})
 
+    def test_an_apostrophe_cannot_hide_a_missing_report(self):
+        with self.assertRaisesRegex(ValueError, "apostrophe"):
+            self.build({"A": "Theorem one : True.\nTheorem one' : False.\nPrint Assumptions one."})
+        self.build({"A": "Theorem one (w w' : nat) : w = w'."})
+
     def test_an_unknown_import_is_refused(self):
         with self.assertRaisesRegex(ValueError, "unresolved imports"):
             self.build({"B": "Require A\n"})
