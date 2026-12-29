@@ -54,7 +54,7 @@ Run these commands from the repository root with a POSIX shell, Git and Python 3
 
 `check --structure` validates the roadmap. `packet` prints a step’s requirements, prerequisites and control. `matrix` lists the declared dependencies of each M5 criterion and the final release. None of these commands checks a proof or approves a result.
 
-The proofs of K0.1 and K0.2 replay on any ARM64 Mac with the [pinned Lean release](evidence/K0.1.md#reproduction). **The later steps do not yet replay on another machine as they are.** Their scripts check digests of Python and the installed [proof tools](docs/k03-tools.md) on the maintainer’s ARM64 Mac, and those [depend on the install path and the host](docs/k03-tools.md#offline-rebuild). The offline installer also needs a collection of source archives that is not published. To replay these steps elsewhere, rebuild the tools and replace the digests.
+Replaying K0.1 and K0.2 needs an ARM64 Mac and the [pinned Lean release](evidence/K0.1.md#reproduction). **Most later steps are not yet set up to replay on other machines.** Many of their scripts accept only the Python on the maintainer’s Mac, by digest. The Rocq checks also need an [installation](docs/k03-tools.md#offline-rebuild) whose digests depend on the install path and the host, and its installer needs a collection of source archives that is not published. A setup with other digests needs its own review.
 
 ## Contributing
 
@@ -77,4 +77,4 @@ Copyright © 2026 Kuzelan contributors.
 | Code, proofs, tests and configuration | [BSD-2-Clause](LICENSE) |
 | Documentation, meaning all Markdown files | [CC BY 4.0](LICENSES/CC-BY-4.0.txt) |
 
-Two files contain more than short fragments from other projects. The [third-party list](THIRD_PARTY.md) names them and has their notices. [REUSE.toml](REUSE.toml) gives the same in machine-readable form.
+Two files contain more than short fragments from other projects. The [third-party list](THIRD_PARTY.md) names them and has their notices. [REUSE.toml](REUSE.toml) maps the files to licence identifiers.
