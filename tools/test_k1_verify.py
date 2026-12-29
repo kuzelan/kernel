@@ -36,7 +36,8 @@ class Verifier(unittest.TestCase):
     def test_a_name_may_not_be_used_twice(self):
         others = ["Record Extent := extent { start : N; size : N }.\nDefinition space : N := 0."]
         k1_verify.check_names(["Definition mine : N := 0.", "Lemma other : True."], others)
-        for text in ("Record Mine := extent { a : N }.", "Record Mine := mine { size : N }.", "Lemma space : True."):
+        for text in ("Record Mine := extent { a : N }.", "Record Mine := mine { size : N }.", "Lemma space : True.",
+                     "Lemma N : True."):  # The others use N and do not declare it.
             with self.assertRaisesRegex(ValueError, "used before"):
                 k1_verify.check_names([text], others)
         with self.assertRaisesRegex(ValueError, "used before"):
