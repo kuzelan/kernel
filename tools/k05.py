@@ -11,6 +11,7 @@ import time
 import traceback
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import host
 import k03
 from k03_pins import SWITCH
 from k03_verify import require
@@ -19,7 +20,7 @@ import k05_externs as universal
 MODEL = Path("build/model")
 PROOF = Path("build/k05")
 COMBINED = Path("build/universal")
-ZIG = Path("binutils/zig-aarch64-macos-0.14.1/zig")
+ZIG = Path("binutils", host.ZIG_FOLDER, "zig")
 MPP = "Definition machine_return : bool := false."
 STAGES = ("image", *universal.MODULES[:-1], "Universal", "Check", "UniversalCheck")
 CONTROLS = ("Check", "UniversalCheck")

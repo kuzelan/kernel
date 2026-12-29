@@ -1,8 +1,9 @@
-"""Run a disposable K0.3 trial against the pinned macOS installation."""
+"""Run a disposable K0.3 trial against the pinned installation."""
 
 import argparse
 from base64 import b64encode
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import re
@@ -14,6 +15,9 @@ import sys
 import time
 import traceback
 import zlib
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import host
 
 
 SOURCE = Path("proof/k03")
@@ -41,11 +45,21 @@ def identify(path, pin=None):
         raise ValueError(f"expected SHA-256 {pin} for {path}")
 
 
+def built(cache):
+    """What replay_setup.py built on another machine: its digests, by the reference host's. Empty on that host."""
+    record = cache / "built.json"
+    return json.loads(record.read_text()) if record.exists() else {}
+
+
 def prepare(cache, switch, model):
-    identify(Path(sys.executable), "6cc907e4a022fefc843bcd93954eaf5a2cbfc77a095640bfadeeed96154190c5")
-    identify(switch / "bin/rocq", "c907e4c934e3148f9f6c51cfaff1ad9226d9c91b3a898ee27334af5552ac3113")
-    identify(switch / "lib/coq", "d632de4582ec1ef21482d5b52f6797d344ba89e00aa010144b423e090ef15f1f")
-    identify(switch / "lib/rocq-runtime", "d0fc573005bbc1d6cb1c998a49ce876497b2824ee9a8660dbe90191d6450bc43")
+    own = built(cache)
+    identify(Path(sys.executable), None if own else "6cc907e4a022fefc843bcd93954eaf5a2cbfc77a095640bfadeeed96154190c5")
+    for name, pin in {
+        "bin/rocq": "c907e4c934e3148f9f6c51cfaff1ad9226d9c91b3a898ee27334af5552ac3113",
+        "lib/coq": "d632de4582ec1ef21482d5b52f6797d344ba89e00aa010144b423e090ef15f1f",
+        "lib/rocq-runtime": "d0fc573005bbc1d6cb1c998a49ce876497b2824ee9a8660dbe90191d6450bc43",
+    }.items():
+        identify(switch / name, own.get(pin, pin))
     generated = cache / "model/full"
     checked = cache / "checked/full"
     for name, pin in {
@@ -57,7 +71,7 @@ def prepare(cache, switch, model):
         identify(checked / name, pin)
     identify(generated / "rv64d.v", "a408addbf5eef2f46b6f1adf02ccd9e8e255c631a595f95d8e02ee572f8b9999")
     identify(checked / "Config.v", CONFIG)
-    identify(checked / "Config.vo", CONFIG_VO)
+    identify(checked / "Config.vo", own.get(CONFIG_VO, CONFIG_VO))
     # Only these pinned dependencies enter the fresh load path. Recheck
     # Config.v in each trial, including its three assumption reports.
     model.mkdir()
@@ -69,13 +83,9 @@ def prepare(cache, switch, model):
         "rv64d.vo": "6abc9fe16d409e67f924acd24f4e86cfa80162e90162512a37bc3e2964965a30",
     }.items():
         shutil.copyfile(checked / name, model / name)
-        identify(model / name, pin)
+        identify(model / name, own.get(pin, pin))
     shutil.copyfile(SOURCE / "Config.v", model / "Config.v")
     identify(model / "Config.v", CONFIG)
-
-
-def usage_bytes(who):
-    return resource.getrusage(who).ru_maxrss  # bytes on macOS
 
 
 def disk_kib(*roots):
@@ -108,7 +118,7 @@ class Trial:
                 pgid, kib = map(int, row.split())
                 if pgid == group:
                     self.rss = max(self.rss, kib * 1024)
-        self.rss = max(self.rss, usage_bytes(resource.RUSAGE_SELF), usage_bytes(resource.RUSAGE_CHILDREN))
+        self.rss = max(self.rss, host.peak_rss(resource.RUSAGE_SELF), host.peak_rss(resource.RUSAGE_CHILDREN))
         if self.rss >= 8 * 1024**3:
             raise RuntimeError(f"RSS limit reached at {self.rss} bytes")
 
@@ -236,17 +246,17 @@ def check_rejection(path, code, output):
 
 def replay(args, trial):
     switch = args.cache / "rocq/opam/k03"
-    zig = args.cache / "binutils/zig-aarch64-macos-0.14.1/zig"
+    zig = args.cache / "binutils" / host.ZIG_FOLDER / "zig"
     model = BUILD / "model"
     prepare(args.cache, switch, model)
     python = [sys.executable, "-I", "-B"]
     link = Path("tools/k03_link.py")
-    identify(link, "e9b2aafeed42c17b8eeccabea3741ae66960550623175ad085ed863820b89b38")
+    identify(link, "dd7d41125a571789756499c117076d92d8d1c3ac602866f02d8127a45db169a9")
     trial.run("link", [*python, link, zig] + (["--mutate"] if args.mutate else []))
     word = bind_word()
     rocq = [switch / "bin/rocq", "c", "-q", "-R"]
     trial.run("Config", [*rocq, ".", "Riscv", "Config.v"], model)
-    identify(model / "Config.vo", CONFIG_VO)
+    identify(model / "Config.vo", built(args.cache).get(CONFIG_VO, CONFIG_VO))
 
     def compile_module(name, allow_rejection=False):
         path = PROOF / f"{name}.v"
@@ -338,8 +348,6 @@ def main():
     args = parser.parse_args()
     if Path(".git").exists() or BUILD.exists() or not args.cache.is_absolute():
         parser.error("expected a fresh disposable copy and absolute cache path")
-    if sys.platform != "darwin" or sys.version_info[:3] != (3, 15, 2):
-        parser.error("requires the pinned macOS Python 3.15.2 installation")
     args.cache = args.cache.resolve(strict=True)
     os.umask(0o077)
     start = time.monotonic()

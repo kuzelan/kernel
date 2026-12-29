@@ -1,0 +1,68 @@
+# Replay the proofs on your machine
+
+[README](../README.md) · [Proof rules](proofs.md) · [Harness](harness.md) · [Reference tools](k03-tools.md)
+
+You can check the proofs of K0.1 to K0.12 on ARM64 macOS or x86-64 Linux. Everything comes from public sources. Use a checkout of this repository and run all commands from its root.
+
+## Install these first
+
+| System | Packages |
+| --- | --- |
+| ARM64 macOS | The Xcode command line tools, and `gmp`, `opam`, `pkgconf`, `python` and `z3` from Homebrew |
+| x86-64 Linux, with the names of Debian and Ubuntu | `bubblewrap`, `build-essential`, `curl`, `git`, `libgmp-dev`, `opam`, `pkg-config`, `python3`, `rsync`, `unzip`, `xz-utils` and `z3` |
+
+Python has to be 3.12 or later and opam 2.1 or later. Allow 5 GB of disk space and 8 GB of memory.
+
+## Build the tools
+
+Give the setup a new folder outside the checkout. Its path must have no spaces.
+
+```sh
+tools="$HOME/kuzelan-tools"
+python3 -I -B tools/replay_setup.py "$tools"
+```
+
+The [setup](../tools/replay_setup.py) downloads Lean 4.24.0 and Zig 0.14.1 as released. It builds OCaml, Sail 0.20.3 and Rocq 9.1.1 from their sources, generates the Rocq text of the RISC-V model with Sail and compiles it. This runs the build scripts of about 60 packages with your permissions. Apart from temporary files it writes only to the new folder, and it leaves other installations of these tools alone. If it stops, fix the cause, remove the folder and start again.
+
+## Check the proofs
+
+```sh
+lean="$tools/lean/bin/lean"
+mkdir "$tools/proofs"
+"$lean" -DwarningAsError=true proof/k01/Authority.lean
+"$lean" -DwarningAsError=true proof/k02/Profile.lean
+./dev trial K0.3 replay -- python3 -I -B tools/k03.py "$tools/cache" --universal
+./dev trial K0.4 replay -- python3 -I -B tools/k04.py "$lean" "$tools"/cache/binutils/*/zig
+./dev trial K0.12 replay -- python3 -I -B tools/proofs.py "$tools/cache" "$lean" "$tools/proofs"
+```
+
+Each command has to exit with status 0. The last one checks K0.5 to K0.12 and ends its log with two lines like these.
+
+```text
+0 loaded, 53 compiled: Shared Handoff Sample ...
+594 assumption reports as expected in 493 s, peak RSS 1342504960 bytes, storage 1907632 KiB
+```
+
+`./dev trial` works in a temporary copy and prints the folder with the log. It keeps compiled proofs in `$tools/proofs`, so a second run with the same Python [loads them](harness.md#reuse-compiled-proofs).
+
+Then see a wrong claim fail. This control removes the instruction LD from the table that K0.12 uses, so the table no longer covers every load. The command has to exit with status 1, after `Error: Unable to unify "[]" with "[12291]"`. The number is `0x3003`, an LD instruction that the table now lacks.
+
+```sh
+./dev trial K0.12 mutation -- python3 -I -B tools/proofs.py "$tools/cache" "$lean" "$tools/proofs" --control width
+```
+
+## What this shows
+
+* **Lean and Rocq accept the proofs on your machine.** The commands also compare what each machine proof assumes, the examples it computes and the linked files with fixed expectations. The [records](../evidence/) state what the proofs mean and what they leave open.
+* **The inputs are the same as in the records.** The proof sources come from your checkout. The digests of the released programs, the text of the generated model and the linked files are fixed in the scripts. The sources of the tools are fixed by commit or checksum.
+* **The tools that you build have digests of their own,** because they contain paths and differ between systems. The setup records these digests in `cache/built.json`. Later runs stop if the tools or the compiled model no longer match them.
+* **You still trust** the tools, their sources, your compiler and your machine. A replay shows nothing about real processors.
+
+Three checks remain on the maintainer’s machine: the comparison with QEMU in K0.8, which is no proof, the [recheck of all machine proofs in one file](harness.md#checkpoints) and the verifiers that audit whole runs. A replay elsewhere confirms a result, but a [checkpoint](harness.md#checkpoints) still needs its run with the reference tools.
+
+## Where this has been run
+
+| System | Tools | Build | Proofs of K0.5 to K0.12 |
+| --- | --- | ---: | ---: |
+| Apple M3 Pro, macOS 27.0.1 | Python 3.12.8, Z3 4.13.0 | 21 min | 8 min |
+| AMD Ryzen 3 5300U, Ubuntu 26.04.1 | Python 3.14.4, Z3 4.8.12 | 34 min | 16 min |

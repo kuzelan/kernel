@@ -2,6 +2,8 @@
 
 [K0.3 record](../evidence/K0.3.md) · [ISA input](k03-sail.md) · [Harness](harness.md)
 
+This page describes the tools on the maintainer’s machine, which the checkpoints use. To build the same versions on another machine, see [Replay the proofs](replay.md).
+
 The assembler and linker come from one [Zig distribution](https://ziglang.org/download/index.json). The proof toolchain combines [Sail 0.20.3](https://github.com/rems-project/sail/tree/3df54034910b31a1e00d948ee965b2e9603d68e0), [Rocq 9.1.1](https://github.com/rocq-prover/rocq/tree/V9.1.1) and [Sail's stdpp library](https://github.com/rems-project/coq-sail/tree/e7b914cddc032e3676eebd87a808229828013e9c). Keep the [K0.2 QEMU 11.2.50 pin and recipe](k02-profile.md#simulator-pin) at `096b0687e608d8b29fb16768af27c46bb4a44da1`. No simulator run is required for tool setup. All 16 target checks remain open.
 
 ## Replay the candidate
