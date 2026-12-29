@@ -62,7 +62,9 @@ Questions, counterexamples and corrections are welcome as issues. Code and proof
 
 Use [focused checks](docs/harness.md#coordinator-workflow) during development. At each [checkpoint](docs/harness.md#checkpoints) an independent reviewer runs the full verification, including `./dev check`, once on the final candidate. The maintainer reviews the PR and its evidence. The merge itself records approval.
 
-“Independent” means that the reviewer did not write the change. It does not mean a person. So far the independent reviews and the reviewers’ runs come from [separate AI sessions](docs/ai-development.md#independent-review). They use the same machine, the same tools and often the same model family as the work they check, so errors common to both remain possible. The maintainer is a person and decides on every merge.
+AI assistants draft this project’s code, proofs and documents. The maintainer is a person, directs the work and decides on every merge.
+
+“Independent” means that the reviewer did not write the change. It does not mean a person. So far the independent reviews and the reviewers’ runs come from [separate AI sessions](docs/ai-development.md#independent-review). They use the same machine, the same tools and often the same model family as the work they check, so errors common to both remain possible.
 
 Keep the implementation, executable specification, proofs, image builder, service and replay scripts together so reviewers can trace changes from instructions to proofs. Version the reproduction instructions, expected results and review records. Keep raw logs private under `.evidence/`. The records cite unpublished logs and review reports by path and digest. Record provenance in [the third-party list](THIRD_PARTY.md) and check licensing before importing source code.
 
