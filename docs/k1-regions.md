@@ -81,7 +81,7 @@ There is no new type. A region is an `Extent` that passes `is_region`. The end i
 | `region_bytes` | If `is_region e = true`, then `physical_address (extent_start e + j)` is an address for every `j < extent_size e`. And for every address `p` of the model, `in_extent e (address_value p)` holds exactly if `p` is one of these |
 | `part_region` | If `Fits f L` and `0 < part_size L p`, then `is_region (place_of L p) = true` |
 
-`part_region` needs its second premise. `Fits` allows an empty part if the footprint asks for no byte of it. Such a part is no region, and the disjointness test treats it correctly as a range without bytes.
+`part_region` needs its second premise. `Fits` allows `Text`, `FixedData` and `KernelState` to be empty if the footprint asks for no byte of them. All other parts are pages or windows and have at least 8 bytes. An empty part is no region, and the disjointness test treats it correctly as a range without bytes.
 
 ## K1.3 · Disjointness
 

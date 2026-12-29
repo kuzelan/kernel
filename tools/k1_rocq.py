@@ -10,16 +10,21 @@ PROOF = Path("build/k1")
 THEOREMS = {
     "Address": """address_answers address_width address_value_bits physical_exact physical_total plus_exact
         high_bit_compared high_bit_dropped""",
+    "Region": "region_answers region_exact region_bytes part_region",
 }
 # Each file has one table of cases with these fixed answers.
 ANSWERS = {
     "Address": "[Some 0; Some 2147483648; Some 72057594037927935; None; None; None]",
+    "Region": "[true; true; true; false; false; false]",
 }
 TABLE = "Proof. vm_compute. reflexivity. Qed."
 # The file of each control, its one change there and the answers that the changed check gives.
 CONTROLS = {
     "unchecked": ("Address", "if a <? address_space then", "if true then", "[Some 0; Some 2147483648; "
                   "Some 72057594037927935; Some 72057594037927936; Some 72057596185411584; Some 2147483648]"),
+    "empty": ("Region", "(0 <? extent_size e) && ", "", "[true; true; true; true; false; false]"),
+    "wrap": ("Region", "extent_end e <=? address_space", "extent_end e mod 2 ^ 64 <=? address_space",
+             "[true; true; true; false; false; true]"),
 }
 
 

@@ -59,7 +59,7 @@ No machine step, encoder, checker, image, cost or boot is claimed.
 
 * K1 to K7 state their premises and results with these definitions.
 * K2 builds its encoder, its checkers and the derivation of `Structural` for the same definitions, so in Rocq. K0.11 had planned them in Lean. How a checker runs on a host is K2's decision, and an answer computed outside Rocq is trusted as such.
-* A row that has to change a definition changes it here, and the proofs that use it are compiled again.
+* A row that has to change a definition changes it here, and the proofs that use it are compiled again. K1.2 did so: `in_part` is now the case of a new definition, `in_extent`, for the extent of a part, with the same meaning.
 
 ## Control
 
