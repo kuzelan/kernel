@@ -25,7 +25,7 @@ import k12_verify
 # The reviewed specifications, definitions and tables of cases. A later row that changes one changes its digest here.
 PINS = {
     "docs/k1-regions.md": "c30c59b5861c0fa69a768112114a4dff8b0033fb8067f2998d2b959c1f33fe7a",
-    "docs/k1-entries.md": "d052b54c28186d5ec6d762e7637d27b43ce4e8cc591476de0b4ccb7d56f85ce7",
+    "docs/k1-entries.md": "63b6d1db9b932d49fbc1ac4dd29ee8216b6130e3722fb5fcdd68ee4b071136f8",
     "proof/k11/Shared.v": "f2f7e623a005b881dc92d4f4fcf2cfb66488f7219aa9561c17aad3197c02c486",
     "proof/k1/Address.v": "fbab71c5932a920b60899af63977f98f72fd24cdbf0bfae858a775e4402452c3",
     "proof/k1/Region.v": "432edb904307a2687290ff139f1f549f3fe2380a4080701eeb9a6ac68a00a3fb",
@@ -54,7 +54,7 @@ ABSENT = {"match": ("Sample", "Facts", "Instances", *NAMES),
              for name, (broken, _) in k12_verify.driver.CONTROLS.items()},
           **{name: NAMES[NAMES.index(broken):] for name, (broken, *_) in k1_rocq.CONTROLS.items()}}
 # The names that a file of K1 declares: definitions and theorems, the constructor of a record and its fields.
-DECLARED = re.compile(r"^(?:Theorem|Lemma|Definition|Fixpoint|Inductive|Record|Class|Ltac)\s+(\w+)|"
+DECLARED = re.compile(r"^(?:Local )?(?:Theorem|Lemma|Definition|Fixpoint|Inductive|Record|Class|Ltac)\s+(\w+)|"
                       r":= (\w+)(?= \{)|[{;]\s*(\w+) :\s", re.M)
 
 

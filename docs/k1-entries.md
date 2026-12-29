@@ -67,7 +67,7 @@ Definition representable_region (e : Extent) : bool :=
 
 ### Why one grain matters
 
-Take 4 KiB at 0x80001004, which is one grain past an aligned address. No value describes it. Here are two ways in which an encoder could go wrong with it. `misaligned_values` proves what each value describes.
+Take 4 KiB at 0x80001004, which is one grain past an aligned address. No value that a write keeps describes it. Here are two ways in which an encoder could go wrong with it. `misaligned_values` proves what each value describes.
 
 | How the encoder puts in the nine low ones for 4 KiB | Value | What the entry matches |
 | --- | --- | --- |
@@ -118,7 +118,7 @@ Definition access_of (op : AccessKind) : MemoryAccessType mem_payload :=
 
 **The part called `Scratch` belongs to the kernel,** and no role has rights to it. The private scratch memory of S in the [contract's table](contract.md#allowed-authority-after-release) is `DataPart RoleS`. The control of this row asks about that one.
 
-**Which kinds of access.** `Load Data`, `Store Data` and `InstructionFetch tt`. These are the ones that RV64I instructions make. `pmpCheckRWX` also answers for atomics, vectors, page tables, shadow stacks and cache operations. The [profile](k02-profile.md#required-machine) has none of these, and nothing here is about them.
+**Which kinds of access.** `Load Data`, `Store Data` and `InstructionFetch tt`. These are the ones that RV64I instructions make. `pmpCheckRWX` also answers for atomics, vectors, page tables, shadow stacks, cache operations and the hypervisor's loads that also need the execute right. The [profile](k02-profile.md#required-machine) has none of these, and nothing here is about them.
 
 ### What the ISA reserves, and what only we refuse
 
@@ -132,12 +132,12 @@ Definition access_of (op : AccessKind) : MemoryAccessType mem_payload :=
 | 0x13 | RW, mode NA4 | Only we | 0x13 |
 | 0x9b | RW, locked | Only we | 0x9b |
 
-`stored_examples` evaluates the last column. For write without read, the ISA lets the hardware choose which legal rights it stores instead. The model takes all three away, and a board may do something else. Bits 5 and 6 always read as zero. The other five bytes would be stored and obeyed, so nothing but our check stops them. `legal_stored`: a write to an unlocked entry stores every accepted byte unchanged.
+`stored_examples` evaluates the last column. For write without read, the ISA lets the hardware choose which legal rights it stores instead. The model takes all three away, and a board may do something else. For bits 5 and 6 the ISA has no value but zero, and the model clears them on a write to an unlocked entry. The other five bytes would be stored and obeyed, so nothing but our check stops them. `legal_stored`: a write to an unlocked entry stores every accepted byte unchanged.
 
 ### What such an entry does not do
 
 * **It does not protect the kernel from itself.** The rights of an unlocked entry do not limit an access with Machine privilege that it matches as a whole. But the entry is not without effect there: if it is the first one that matches a byte of an access, and it does not match all of them, the access faults at any privilege. And a kernel load or store counts as one with User privilege while MPRV is set and MPP is User.
-* **OFF gives no right because the entry matches no access.** `off_unmatched` proves this for every byte with mode OFF, every address, width and register value. That User mode is refused where no entry matches is a statement about all 16 entries together. K0.9 proves it for one window (`checks` in `proof/k09/Access.v`), and K1.9 has to prove it for a whole one.
+* **OFF gives no right because the entry matches no access.** `off_unmatched` proves this for every byte with mode OFF, every address, width and register value. That User mode is refused where no entry matches is a statement about all 16 entries together. K0.9 proves it in its fixture for one window, and only for data loads, data stores and fetches of four bytes at aligned addresses in RAM (`checks` in `proof/k09/Access.v`). K1.9 has to prove it for a whole one.
 * **The check does not know the part.** RW is an accepted byte, and it would be wrong for the store. `config_for` says which byte is right. That the kernel installs that one is K1.9 and K1.10, and that a manifest asks for nothing else is K2.4.
 
 ## Controls
