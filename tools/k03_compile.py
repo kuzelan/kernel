@@ -40,19 +40,22 @@ def elaborate(model: str) -> str:
     return model.replace("overlaps_same_type _ (tt')", "overlaps_same_type orig_idx (tt')")
 
 
-def compile_model(deps: Path, generated: Path, output: Path) -> None:
+def compile_model(deps: Path, generated: Path, output: Path, own_tools: bool = False) -> None:
+    """Check the model's text in every case. Skip the pins of built tools for another machine's own."""
     switch = deps / "opam/k03"
     rocq = switch / "bin/rocq"
-    pins = {
+    tools = {
         rocq: "c907e4c934e3148f9f6c51cfaff1ad9226d9c91b3a898ee27334af5552ac3113",
         switch / "lib/coq": "d632de4582ec1ef21482d5b52f6797d344ba89e00aa010144b423e090ef15f1f",
         switch / "lib/rocq-runtime": "d0fc573005bbc1d6cb1c998a49ce876497b2824ee9a8660dbe90191d6450bc43",
+    }
+    inputs = {
         generated / "config.json": "2527418c748ee83ef06071a74e35d482e9538a395233bf74a577f53b82aa1875",
         generated / "riscv_extras.v": "c05aef60052ccb293161c521c66c06a48c0693eaae4fca80048206445010e957",
         generated / "rv64d_types.v": "c3df7dfcacde21d588b76d984a0c94002d9d15f5256ef765e15d28cc9c4696a2",
         generated / "rv64d.v": "a408addbf5eef2f46b6f1adf02ccd9e8e255c631a595f95d8e02ee572f8b9999",
     }
-    for path, expected in pins.items():
+    for path, expected in (inputs if own_tools else tools | inputs).items():
         actual = digest(path)
         if actual != expected:
             raise SystemExit(f"{path}: unexpected SHA-256 {actual}")

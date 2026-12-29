@@ -5,7 +5,6 @@ import contextlib
 import io
 import json
 from pathlib import Path
-import platform
 import re
 import resource
 import struct
@@ -14,6 +13,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+from host import peak_rss
 import k04
 import k05_image as k05
 from k05_image import B, U, check_binding, linked_from_log, require, sha
@@ -176,9 +176,6 @@ def main(step="K0.6", output=LINKED, build=build, audit_log=audit_log):
     args = parser.parse_args()
     require(Path.cwd() == ROOT and not Path(".git").exists() and output.parent.is_dir()
             and not k04.OUT.exists() and not output.exists(), f"expected fresh {step} trial")
-    require((platform.system(), platform.machine(), sys.version_info[:3]) ==
-            ("Darwin", "arm64", (3, 15, 2)), "expected ARM64 macOS and Python 3.15.2")
-    k04.pin(Path(sys.executable), k05.PYTHON)
     k04.pin(args.lean, k04.LEAN)
     k04.pin(args.zig, k04.ZIG)
     for name, pin in k05.PINS.items():
@@ -191,7 +188,7 @@ def main(step="K0.6", output=LINKED, build=build, audit_log=audit_log):
     finally:
         print(log.getvalue(), end="")
     for target in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN):
-        require(0 < resource.getrusage(target).ru_maxrss <= 8 * 2**30, "image RSS")
+        require(0 < peak_rss(target) <= 8 * 2**30, "image RSS")
     require(time.monotonic() - start <= 1800, "image timeout")
 
 

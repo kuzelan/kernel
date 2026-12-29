@@ -54,7 +54,7 @@ Run these commands from the repository root with a POSIX shell, Git and Python 3
 
 `check --structure` validates the roadmap. `packet` prints a step’s requirements, prerequisites and control. `matrix` lists the declared dependencies of each M5 criterion and the final release. None of these commands checks a proof or approves a result.
 
-Replaying K0.1 and K0.2 needs an ARM64 Mac and the [pinned Lean release](evidence/K0.1.md#reproduction). **Most later steps are not yet set up to replay on other machines.** Many of their scripts accept only the Python on the maintainer’s Mac, by digest. The Rocq checks also need an [installation](docs/k03-tools.md#offline-rebuild) whose digests depend on the install path and the host, and its installer needs a collection of source archives that is not published. A setup with other digests needs its own review.
+To check the proofs, [replay them on your own machine](docs/replay.md). You need ARM64 macOS or x86-64 Linux, and all tools come from public sources. Some [other checks](docs/replay.md#what-this-shows), such as the comparison with QEMU in K0.8, still need the maintainer’s machine.
 
 ## Contributing
 

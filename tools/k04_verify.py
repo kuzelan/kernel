@@ -27,7 +27,8 @@ PREAMBLE = (
 )
 FROZEN = "23abcd1cbdcd7339bc01518e6d01c35d6ecfbefaad6a3fb55627b7599ecdb4e7"
 PINS = {
-    "tools/k04.py": "1944261b146c292a42603247ea6dd6cb280c9924c60be23be7992abab4fe3560",
+    "tools/host.py": "1a2bd972643abbad0e6e75ee34e5e6621086ae82ecc9abf05b04a5c18cdbe6e3",
+    "tools/k04.py": "70d9c4c391760cbd9260adabfb30f1a91c5d28803538937715aee0ebe76dc281",
     "proof/k04/Image.lean": "fec2a94bc16b8bafb978004411c923f318a9a151303a4ad25c96eb0953cb07f4",
     "proof/k04/Main.lean": "fcaffe8436a85b01a49f25e621cf5d15a5a532d9f70f0df3c02c859a9044e8c7",
     "proof/k04/Fixtures.lean": "cb0ba9f0132e6a6c13b273b556ccd7032580e196c1e82fc7872a85e7e4b47a54",

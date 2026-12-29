@@ -6,7 +6,6 @@ import hashlib
 import io
 import json
 from pathlib import Path
-import platform
 import re
 import resource
 import struct
@@ -15,12 +14,12 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+from host import peak_rss
 import k04
 
 LINKED = Path("build/k05/Linked.v")
-PYTHON = "6cc907e4a022fefc843bcd93954eaf5a2cbfc77a095640bfadeeed96154190c5"
 PINS = {
-    "tools/k04.py": "1944261b146c292a42603247ea6dd6cb280c9924c60be23be7992abab4fe3560",
+    "tools/k04.py": "70d9c4c391760cbd9260adabfb30f1a91c5d28803538937715aee0ebe76dc281",
     "proof/k04/Image.lean": "fec2a94bc16b8bafb978004411c923f318a9a151303a4ad25c96eb0953cb07f4",
     "proof/k04/Main.lean": "fcaffe8436a85b01a49f25e621cf5d15a5a532d9f70f0df3c02c859a9044e8c7",
 }
@@ -200,9 +199,6 @@ def main():
     args = parser.parse_args()
     require(Path.cwd() == ROOT and not Path(".git").exists() and LINKED.parent.is_dir()
             and not k04.OUT.exists() and not LINKED.exists(), "expected fresh K0.5 trial")
-    require((platform.system(), platform.machine(), sys.version_info[:3]) ==
-            ("Darwin", "arm64", (3, 15, 2)), "expected ARM64 macOS and Python 3.15.2")
-    k04.pin(Path(sys.executable), PYTHON)
     k04.pin(args.lean, k04.LEAN)
     k04.pin(args.zig, k04.ZIG)
     for name, pin in PINS.items():
@@ -215,7 +211,7 @@ def main():
     finally:
         print(log.getvalue(), end="")
     for target in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN):
-        require(0 < resource.getrusage(target).ru_maxrss <= 8 * 2**30, "image RSS")
+        require(0 < peak_rss(target) <= 8 * 2**30, "image RSS")
     require(time.monotonic() - start <= 1800, "image timeout")
 
 

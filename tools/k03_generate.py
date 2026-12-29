@@ -38,7 +38,8 @@ def report(output: Path) -> None:
         print(digest(output / name), name)
 
 
-def generate(deps: Path, output: Path) -> None:
+def generate(deps: Path, output: Path, own_tools: bool = False) -> None:
+    """Check the inputs and the generated text in every case. Skip the pins of built tools for another machine's own."""
     source = deps / "sail-riscv-0.17.1"
     switch = deps / "opam/k03"
     sail = switch / "bin/sail"
@@ -46,21 +47,23 @@ def generate(deps: Path, output: Path) -> None:
     backend = deps / "sail-0.20.3/src/sail_coq_backend"
     patch = Path(__file__).resolve().parents[1] / "proof/k03/sail.patch"
     plugins = switch / "share/libsail/plugins"
-    pins = {
+    tools = {
         plugins: "dcb71196f1791fd3956e7415d06aadf54fb3b037e1d14840b6bb4088cc0c3c88",
         switch / "bin/dune": "96c82a7deb8234866d04efdefabc020f78507fd8ec415114d37609dcbf06053c",
         switch / "bin/ocamlopt": "ee604860c96d0bf992af933baf3f01d756df1d0a8f1fddf13ca38a7463c5f2ff",
+        sail: "a5a79a8641cdd62ab5b4f5f05bd3c77c2e6d7a8ae2a8317e07e6517359c2624d",
+        deps / "bin/z3": "f14c495a26147f522d49e0ee82f875163b36599d39ebbaa8e6559f669f0e56b0",
+    }
+    inputs = {
         backend / "dune": "7c837337ccf53525a4b2e35761fc56e12bac8d83dea72a0bbe5af7a242c0eb92",
         backend / "pretty_print_coq.ml": "3863856c7015e919b1dc253bbc8b49f205b679a2fd70404489a022c8b55ccfe3",
         backend / "sail_plugin_coq.ml": "eebd8676139583bbf1404a5220831e8f60b37492fcfd06067ed595317e746b0c",
         patch: "c97973d0fc6ec5a49a6a4f7d3391903f85b82c48795daa3ed54a0cc74ed83586",
-        sail: "a5a79a8641cdd62ab5b4f5f05bd3c77c2e6d7a8ae2a8317e07e6517359c2624d",
-        deps / "bin/z3": "f14c495a26147f522d49e0ee82f875163b36599d39ebbaa8e6559f669f0e56b0",
         source / "model": "bcc7f5cfd3dbdd11533ba344a4afe6be60e57f9d6cfc1294afa4b7b81bb86941",
         switch / "share/sail/lib": "303a3972fdda8ebdfba5ddb2a03f7a3cbeb5cb7866c710bd5727c628d6315ec5",
         support: "c05aef60052ccb293161c521c66c06a48c0693eaae4fca80048206445010e957",
     }
-    for path, pin in pins.items():
+    for path, pin in (inputs if own_tools else tools | inputs).items():
         check_digest(path, pin)
 
     output.mkdir(mode=0o700)
@@ -99,7 +102,8 @@ def generate(deps: Path, output: Path) -> None:
     plugin = build / "_build/default/sail_plugin_coq.cmxs"
     subprocess.run([switch / "bin/dune", "build", "--root", ".", "--profile", "release",
                     "-j1", plugin.name], cwd=build, env=env, check=True)
-    check_digest(plugin, "ada1a58d1c5263cf7ab6c69b69887f0795e644cf0ccbd62e8655ba9eb1f082e7")
+    if not own_tools:
+        check_digest(plugin, "ada1a58d1c5263cf7ab6c69b69887f0795e644cf0ccbd62e8655ba9eb1f082e7")
     print(digest(plugin), plugin.name, flush=True)
     # Preserve directives used by the Sail standard library for other targets.
     private = output / "plugins"

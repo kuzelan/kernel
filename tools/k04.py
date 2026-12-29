@@ -4,16 +4,17 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import platform
 import resource
 import subprocess
 import sys
 import tempfile
 import time
 
-LEAN = "9544be237d91099efe1db8cb97d0c359fa13aa94f565e9972bfb8b63abbcb437"
-ZIG = "b3de43be2f2a65738c11d6bba5520e3e2f75a3aadbedd4ac3640a6a107fcd593"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from host import LEAN, ZIG, peak_rss
+
 FIRST = "4035bc3e702b033c9c35d918313252a72d81591c3abe839d55ece11474d72126"
+MULTI = "a8d770792625d2ebce251ed729570a023f60c52223e94172b087ab84fc1baac3"
 SRC = Path("proof/k04")
 OUT = Path("build/k04")
 OPTIONS = ["-j1", "-t0", "-DwarningAsError=true"]
@@ -101,6 +102,8 @@ def trial(args, deadline):
     if len(first) != 4312 or hashlib.sha256(first).hexdigest() != FIRST:
         raise ValueError("K0.3 ELF changed")
     multi = link(args.zig, "multi", "k04", deadline)
+    if hashlib.sha256(multi).hexdigest() != MULTI:
+        raise ValueError("K0.4 ELF changed")
     subject = bytearray(multi)
     if args.move:
         for p in (136, 144):  # second p_vaddr and p_paddr only
@@ -150,8 +153,6 @@ def main():
     parser.add_argument("--extract", type=Path)
     parser.add_argument("--address", type=lambda s: int(s, 0), action="append", default=[])
     args = parser.parse_args()
-    if (platform.system(), platform.machine(), sys.version_info[:3]) != ("Darwin", "arm64", (3, 15, 2)):
-        parser.error("requires ARM64 macOS and Python 3.15.2")
     pin(args.lean, LEAN)
     if args.extract:
         if args.zig or args.move:
@@ -163,8 +164,8 @@ def main():
         status = trial(args, start+120)
     finally:
         metrics = dict(seconds=time.monotonic()-start,
-                       self_maxrss=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
-                       children_maxrss=resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
+                       self_maxrss=peak_rss(resource.RUSAGE_SELF),
+                       children_maxrss=peak_rss(resource.RUSAGE_CHILDREN),
                        output_bytes=sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file()))
         print("metrics", json.dumps(metrics))
     if (not 0 < metrics["seconds"] <= 120 or not 0 < metrics["output_bytes"] <= 2**30

@@ -6,9 +6,12 @@ from pathlib import Path
 import resource
 import struct
 import subprocess
+import sys
 import time
 
-ZIG_SHA256 = "b3de43be2f2a65738c11d6bba5520e3e2f75a3aadbedd4ac3640a6a107fcd593"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from host import ZIG as ZIG_SHA256, peak_rss
+
 B = 0x80000000
 OUT = Path("build/k03")
 
@@ -106,5 +109,5 @@ if __name__ == "__main__":
     finally:
         size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
         print(f"build seconds={time.monotonic() - start:.6f} output_bytes={size} "
-              f"self_maxrss={resource.getrusage(resource.RUSAGE_SELF).ru_maxrss} "
-              f"children_maxrss={resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss}")
+              f"self_maxrss={peak_rss(resource.RUSAGE_SELF)} "
+              f"children_maxrss={peak_rss(resource.RUSAGE_CHILDREN)}")
