@@ -135,7 +135,7 @@ Definition Unaliased (m : list Mirror) : Prop :=
   forall a b, ram_base <= a < fdt -> b < address_space -> byte_reached m b = byte_reached m a -> b = a.
 ```
 
-`reserved_ranges` are those of the profile's [physical map](k02-profile.md#physical-map): all devices and holes, the device tree and everything above RAM. `Unaliased` says that no second address below 2^56 reaches the RAM that a layout may use. It is a part of what the profile requires. The rest stays a separate requirement: no device that answers at two addresses, and no aliases at 2^56 or above. **Both are external premises and claimed for no board.**
+`reserved_ranges` are those of the profile's [physical map](k02-profile.md#physical-map): all devices and holes, the device tree and everything above RAM. `Unaliased` says that no second address below 2^56 reaches the RAM that a layout may use. It is a part of what the profile requires, which is no aliases at all. The rest stays a separate requirement, also for devices, for the reserved RAM and for addresses at 2^56 or above. **Both are external premises and claimed for no board.**
 
 * It can hold. `unaliased_none`: without mirrors. `unaliased_device`: with a device whose registers appear twice.
 * Without any such premise `fits_disjoint` would be false. `aliased_parts`: K0.11's example layout fits. On a board where the page of B's data shows that of A, `Unaliased` fails and the test says that the two parts are not disjoint. Without the mirror it says that they are.

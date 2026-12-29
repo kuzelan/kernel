@@ -15,10 +15,10 @@ class Verifier(unittest.TestCase):
         self.assertEqual(mutations, {"match", *k1_verify.k12_verify.driver.CONTROLS, *k1_rocq.CONTROLS})
 
     def test_a_trial_may_differ_only_where_its_control_reaches(self):
-        clean = {name: "key object"
-                 for name in ("Shared", "Handoff", "Sample", "Facts", "Instances", *k1_rocq.THEOREMS)}
+        clean = dict.fromkeys(k1_verify.MODULES, "key object")
         broken = {name: found for name, found in clean.items() if name not in ("Region", "Disjoint")}
-        changed = {"Shared": "new object", "Handoff": "new object"}
+        changed = {name: found for name, found in clean.items() if name not in k1_verify.ABSENT["match"]}
+        changed.update(Shared="new object", Handoff="new object")
         k1_verify.compare({"proof": clean, "empty": broken, "match": changed, "restore": clean})
         for name, found, message in [
                 ("empty", {**broken, "Address": "new object"}, "empty changed"),
@@ -30,6 +30,8 @@ class Verifier(unittest.TestCase):
         for found in (broken, {**clean, "Region": "key other"}):
             with self.assertRaisesRegex(ValueError, "restoration"):
                 k1_verify.compare({"proof": clean, "restore": found})
+        with self.assertRaisesRegex(ValueError, "expected other proofs"):
+            k1_verify.compare({"proof": broken, "restore": broken})
 
     def test_a_name_may_not_be_used_twice(self):
         others = ["Record Extent := extent { start : N; size : N }.\nDefinition space : N := 0."]

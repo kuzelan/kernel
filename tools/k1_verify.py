@@ -19,11 +19,12 @@ from dev_handoff import candidate, trial_result
 import k03_pins
 import k1_rocq
 import k10_externs
+import k11_rocq
 import k12_verify
 
 # The reviewed specification, definitions and tables of cases. A later row that changes one changes its digest here.
 PINS = {
-    "docs/k1-regions.md": "0cd3ff6a1cf39074ea4802092d9dee66a28b5a62002da4ac8c655d5c0ad6dce0",
+    "docs/k1-regions.md": "c30c59b5861c0fa69a768112114a4dff8b0033fb8067f2998d2b959c1f33fe7a",
     "proof/k11/Shared.v": "f2f7e623a005b881dc92d4f4fcf2cfb66488f7219aa9561c17aad3197c02c486",
     "proof/k1/Address.v": "fbab71c5932a920b60899af63977f98f72fd24cdbf0bfae858a775e4402452c3",
     "proof/k1/Region.v": "432edb904307a2687290ff139f1f549f3fe2380a4080701eeb9a6ac68a00a3fb",
@@ -37,14 +38,16 @@ PHASES = {"proof": ("K1.3", "proof"), "unchecked": ("K1.1", "mutation"), "empty"
           "vector": ("K0.12", "mutation"), "restore": ("K1.3", "restore")}
 # The proofs that a control changes and Rocq still accepts. A control of K1 has none.
 REACHED = {"match": ("Shared", "Handoff"), **k12_verify.REACHED}
-# The proofs that a control breaks or leaves out.
 NAMES = list(k1_rocq.THEOREMS)
+MODULES = {*k11_rocq.MODULES, *NAMES, *k12_verify.step(None).MODULES}
+# The proofs that a control breaks or leaves out.
 ABSENT = {"match": ("Sample", "Facts", "Instances", *NAMES),
           **{name: (broken, *k10_externs.MODULES, "Once")
              for name, (broken, _) in k12_verify.driver.CONTROLS.items()},
           **{name: NAMES[NAMES.index(broken):] for name, (broken, *_) in k1_rocq.CONTROLS.items()}}
 # The names that a file of K1 declares: definitions and theorems, the constructor of a record and its fields.
-DECLARED = re.compile(r"^(?:Theorem|Lemma|Definition|Fixpoint|Record)\s+(\w+)|:= (\w+)(?= \{)|[{;]\s*(\w+) :\s", re.M)
+DECLARED = re.compile(r"^(?:Theorem|Lemma|Definition|Fixpoint|Inductive|Record|Class|Ltac)\s+(\w+)|"
+                      r":= (\w+)(?= \{)|[{;]\s*(\w+) :\s", re.M)
 
 
 def check_names(own, others):
@@ -70,24 +73,28 @@ def preflight(cache, lean):
 def run_phase(name, tools, inputs):
     step, kind = PHASES[name]
     control = ["--control", name] if kind == "mutation" else []
-    status, run = trial(ROOT, step, kind, ["--", sys.executable, "-I", "-B", "tools/proofs.py", *tools, *control])
+    command = [sys.executable, "-I", "-B", "tools/proofs.py", *tools, *control]
+    status, run = trial(ROOT, step, kind, ["--", *command])
     require(status == bool(control), f"{name}: exit {status}")
     record, output = json.loads((run / "trial.json").read_text()), (run / "output.log").read_text()
     trial_result(run / "trial.json", record, step)
-    require(record["inputs"] == inputs, f"{name}: other inputs")
+    require([record[field] for field in ("kind", "argv", "exit_code", "inputs")] == [kind, command, status, inputs],
+            f"{name}: the record is of another trial")
     result = output.splitlines()[-2:]
     require(re.fullmatch(r"\d+ loaded, \d+ compiled: .+\n\d+ assumption reports as expected in .+", "\n".join(result)),
             f"{name}: did not reach the end")
     print(*result, sep="\n", flush=True)
-    proofs = [line.split() for line in output.splitlines() if line.startswith("proof ")]
-    require(len({proof[1] for proof in proofs}) == len(proofs), f"{name}: a proof is listed twice")
+    lines = re.findall(r"^proof .*", output, re.M)
+    proofs = dict(re.findall(r"^proof (\w+) ([0-9a-f]{64} [0-9a-f]{64})$", output, re.M))
+    require(len(proofs) == len(lines), f"{name}: a proof is listed twice or without its key and object")
     return dict(run=run.name, exit=status, record_sha256=digest(run / "trial.json"), log_sha256=record["log_sha256"],
-                result=result, proofs={proof[1]: proof[2:] for proof in proofs})
+                result=result, proofs=proofs)
 
 
 def compare(proofs):
     """proofs has the key and object of each accepted proof, by phase. A control may change only what it reaches."""
     clean = proofs["proof"]
+    require(clean.keys() == MODULES, f"expected other proofs than {sorted(clean)}")
     require(proofs["restore"] == clean, "the restoration has other proofs")
     for name in proofs.keys() - {"proof", "restore"}:
         absent = clean.keys() - proofs[name].keys()
