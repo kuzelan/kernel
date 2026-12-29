@@ -1,0 +1,41 @@
+"""The comparisons of the K1 verifier, with made-up trials. No proof is checked in these tests."""
+
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import k1_rocq
+import k1_verify
+
+
+class Verifier(unittest.TestCase):
+    def test_every_control_has_a_phase(self):
+        mutations = {name for name, (_, kind) in k1_verify.PHASES.items() if kind == "mutation"}
+        self.assertEqual(mutations, {"match", *k1_verify.k12_verify.driver.CONTROLS, *k1_rocq.CONTROLS})
+
+    def test_a_trial_may_differ_only_where_its_control_reaches(self):
+        clean = {name: "key object" for name in ("Shared", "Handoff", "Sample", "Address", "Region")}
+        broken = {"Address": "key object"}
+        changed = {"Shared": "new object", "Handoff": "new object"}
+        k1_verify.compare({"proof": clean, "empty": broken, "match": changed, "restore": clean})
+        for name, found in [("empty", {"Address": "new object"}), ("match", {**changed, "Address": "new object"}),
+                            ("match", {**changed, "Handoff": "key object"})]:
+            with self.assertRaisesRegex(ValueError, f"{name} changed"):
+                k1_verify.compare({"proof": clean, name: found, "restore": clean})
+        for found in (broken, {**clean, "Region": "key other"}):
+            with self.assertRaisesRegex(ValueError, "restoration"):
+                k1_verify.compare({"proof": clean, "restore": found})
+
+    def test_a_name_may_not_be_used_twice(self):
+        others = ["Record Extent := extent { start : N; size : N }.\nDefinition space : N := 0."]
+        k1_verify.check_names(["Definition mine : N := 0.", "Lemma other : True."], others)
+        for text in ("Record Mine := extent { a : N }.", "Record Mine := mine { size : N }.", "Lemma space : True."):
+            with self.assertRaisesRegex(ValueError, "used before"):
+                k1_verify.check_names([text], others)
+        with self.assertRaisesRegex(ValueError, "used before"):
+            k1_verify.check_names(["Definition mine : N := 0.", "Theorem mine : True."], others)
+
+
+if __name__ == "__main__":
+    unittest.main()

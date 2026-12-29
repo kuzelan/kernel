@@ -2,7 +2,6 @@
 
 import os
 from pathlib import Path
-import re
 import sys
 import unittest
 
@@ -11,15 +10,6 @@ import k05_externs
 from k06_verify import direct
 import k1_rocq
 from test_k11_rocq import CLOSED, OTHERS
-
-# The name of a definition or theorem, the constructor of a record and its fields.
-DECLARED = re.compile(r"^(?:Theorem|Lemma|Definition|Fixpoint|Inductive|Record|Ltac)\s+(\w+)|:= (\w+)(?= \{)|"
-                      r"[{;]\s*(\w+) :\s", re.M)
-
-
-def names(path):
-    return {name for found in DECLARED.findall(path.read_text()) for name in found if name}
-
 
 class Stage(unittest.TestCase):
     def setUp(self):
@@ -60,15 +50,6 @@ class Stage(unittest.TestCase):
             used = outputs | {name: outputs[name].replace(CLOSED, "Axioms:\nplat_term_write : unit\n", 1)}
             with self.assertRaisesRegex(ValueError, "missing assumptions"):
                 direct(used, files, expected, files)
-
-    def test_every_name_is_new(self):
-        """The recheck at the end of the stage puts all machine proofs in one file."""
-        own = [path for path in Path("proof").glob("*/*.v") if path.parent.name == "k1"]
-        others = set().union(*(names(path) for path in Path("proof").glob("*/*.v") if path not in own))
-        self.assertLessEqual({"Extent", "extent", "extent_start", "extent_size", "in_part", "parts_apart"}, others)
-        for path in own:
-            self.assertEqual(names(path) & others, set())
-            others |= names(path)
 
 
 if __name__ == "__main__":
