@@ -6,25 +6,30 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import k1_rocq
+import k1_slot
 import k1_verify
 
 
 class Verifier(unittest.TestCase):
     def test_every_control_has_a_phase(self):
         mutations = {name for name, (_, kind) in k1_verify.PHASES.items() if kind == "mutation"}
-        self.assertEqual(mutations, {"match", *k1_verify.k12_verify.driver.CONTROLS, *k1_rocq.CONTROLS})
+        self.assertEqual(mutations, {"match", *k1_verify.k12_verify.driver.CONTROLS, *k1_rocq.CONTROLS,
+                                     *k1_slot.CONTROLS})
 
     def test_a_trial_may_differ_only_where_its_control_reaches(self):
         clean = dict.fromkeys(k1_verify.MODULES, "key object")
-        broken = {name: found for name, found in clean.items() if name not in k1_verify.NAMES[1:]}
+        broken = {name: found for name, found in clean.items() if name not in k1_verify.ABSENT["empty"]}
         changed = {name: found for name, found in clean.items() if name not in k1_verify.ABSENT["match"]}
         changed.update(Shared="new object", Handoff="new object")
-        k1_verify.compare({"proof": clean, "empty": broken, "match": changed, "restore": clean})
+        lane = {name: found for name, found in clean.items() if name != "Placed"} | {"SlotFiles": "new object"}
+        k1_verify.compare({"proof": clean, "empty": broken, "match": changed, "lane": lane, "restore": clean})
         for name, found, message in [
                 ("empty", {**broken, "Address": "new object"}, "empty changed"),
                 ("empty", {**broken, "Region": "key object"}, "empty left out"),
                 ("empty", {"Address": "key object"}, "empty left out"),
-                ("match", {**changed, "Handoff": "key object"}, "match changed")]:
+                ("match", {**changed, "Handoff": "key object"}, "match changed"),
+                ("lane", {**lane, "SlotFiles": "key object"}, "lane changed"),
+                ("lane", {**lane, "Placed": "key object"}, "lane left out")]:
             with self.assertRaisesRegex(ValueError, message):
                 k1_verify.compare({"proof": clean, name: found, "restore": clean})
         for found in (broken, {**clean, "Region": "key other"}):

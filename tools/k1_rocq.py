@@ -127,14 +127,18 @@ def sources(control):
     return found
 
 
-def rejection(control, name, source, code, output):
-    """Accept only that the table of the file has the predicted answers instead of the fixed ones."""
+def only_table(name, source, code, output, fixed, changed):
+    """Accept only that the table of the file has the answers `changed` instead of the fixed ones."""
     lines = source.splitlines()
     require(lines.count(TABLE) == 1, "missing fixed table")
     start = TABLE.index("reflexivity")
     wanted = (f'File "./{name}.v", line {lines.index(TABLE) + 1}, characters {start}-{start + 11}: Error: '
-              f'Unable to unify "{ANSWERS[name]}" with "{CONTROLS[control][3]}".')
+              f'Unable to unify "{fixed}" with "{changed}".')
     require(code == 1 and " ".join(output.split()) == wanted, f"{name}: expected only the table to fail")
+
+
+def rejection(control, name, source, code, output):
+    only_table(name, source, code, output, ANSWERS[name], CONTROLS[control][3])
 
 
 def add(verifier, control):
