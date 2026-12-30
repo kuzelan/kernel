@@ -13,12 +13,20 @@ THEOREMS = {
     "Region": "region_answers region_exact region_bytes part_region",
     "Disjoint": """disjoint_answers share_exact split_exact ranges_exact disjoint_exact reserved_regions
         reserved_exact fits_disjoint unaliased_none unaliased_device aliased_parts""",
+    "Napot": "block_exists joined_bit block_mask napot_range range_bytes",
+    "Representable": """representable_answers kept_exact read_unmasked block_describes describes_byte
+        representable_exact window_representable misaligned_values largest_values""",
+    "Rights": """config_answers every_config legal_exact config_rights legal_needed legal_relation legal_mode
+        needed_entry legal_stored stored_examples off_unmatched""",
 }
-# Each file has one table of cases with these fixed answers.
+# Each file with a control has one table of cases with these fixed answers.
 ANSWERS = {
     "Address": "[Some 0; Some 2147483648; Some 72057594037927935; None; None; None]",
     "Region": "[true; true; true; false; false; false]",
     "Disjoint": "[true; true; true; true; true; false; false; false; false]",
+    "Representable": "[true; true; true; true; false; false; false; false; false]",
+    "Rights": "([true; true; true; true; false; false; false; false; false; false; false; false; false; false], "
+              "[27; 25; 29; 0; 0])",
 }
 TABLE = "Proof. vm_compute. reflexivity. Qed."
 # The file of each control, its one change there and the answers that the changed check gives.
@@ -34,6 +42,31 @@ CONTROLS = {
                 "[true; true; true; true; true; true; false; false; false]"),
     "alias": ("Disjoint", "fold_left (fun l r => flat_map (split_at r) l) m [x].", "[x].",
               "[true; true; true; true; true; false; false; true; true]"),
+    "shifted": ("Representable", "(extent_start e mod extent_size e =? 0)", "true",
+                "[true; true; true; true; true; true; false; false; false]"),
+    "uneven": ("Representable", "(extent_size e =? 2 ^ N.log2 (extent_size e))", "true",
+               "[true; true; true; true; false; false; false; true; false]"),
+    "small": ("Representable", "(8 <=? extent_size e)", "(4 <=? extent_size e)",
+              "[true; true; true; true; false; false; true; false; false]"),
+    "oversized": ("Representable", "is_region e && ", "",
+                  "[true; true; true; true; false; false; false; false; true]"),
+    "strict": ("Representable", "(8 <=? extent_size e)", "(8 <? extent_size e)",
+               "[false; true; true; true; false; false; false; false; false]"),
+    "executable": ("Rights", "read && negb (write && execute)", "read",
+                   "([true; true; true; true; true; false; false; false; false; false; false; false; false; false], "
+                   "[27; 25; 29; 0; 0])"),
+    "writeonly": ("Rights", "read && negb", "(read || write) && negb",
+                  "([true; true; true; true; false; true; false; false; false; false; false; false; false; false], "
+                  "[27; 25; 29; 0; 0])"),
+    "locked": ("Rights", "negb (has 7) && ", "",
+               "([true; true; true; true; false; false; false; false; true; false; false; false; false; false], "
+               "[27; 25; 29; 0; 0])"),
+    "readonly": ("Rights", "negb (write && execute)", "xorb write execute",
+                 "([true; false; true; true; false; false; false; false; false; false; false; false; false; false], "
+                 "[27; 25; 29; 0; 0])"),
+    "overgrant": ("Rights", "may ExecuteOp in", "may ExecuteOp || may WriteOp in",
+                  "([true; true; true; true; false; false; false; false; false; false; false; false; false; false], "
+                  "[31; 25; 29; 0; 0])"),
 }
 
 

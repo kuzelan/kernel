@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Proof rules](proofs.md) · [Harness](harness.md) · [Reference tools](k03-tools.md)
 
-You can check the proofs of K0.1 to K0.12 and K1.1 to K1.3 on ARM64 macOS or x86-64 Linux. Everything comes from public sources. Use a clean checkout of this repository and run all commands from its root.
+You can check the proofs of K0.1 to K0.12 and K1.1 to K1.5 on ARM64 macOS or x86-64 Linux. Everything comes from public sources. Use a clean checkout of this repository and run all commands from its root.
 
 ## Install these first
 
@@ -39,11 +39,11 @@ done
 ./dev trial K0.12 replay -- python3 -I -B tools/proofs.py "$tools/cache" "$lean" "$tools/proofs"
 ```
 
-Each trial has to print `Process exit 0`. The first one checks the Lean proofs of K0.1, K0.2 and K0.11. The loop checks what Lean proves about the linked programs of K0.5 to K0.7. The last trial checks the machine proofs of K0.5 to K0.12 and those of K1.1 to K1.3, and ends its log with two lines like these.
+Each trial has to print `Process exit 0`. The first one checks the Lean proofs of K0.1, K0.2 and K0.11. The loop checks what Lean proves about the linked programs of K0.5 to K0.7. The last trial checks the machine proofs of K0.5 to K0.12 and those of K1.1 to K1.5, and ends its log with two lines like these.
 
 ```text
-0 loaded, 56 compiled: Shared Handoff Sample ...
-617 assumption reports as expected in 492 s, peak RSS 1342799872 bytes, storage 2064672 KiB
+0 loaded, 59 compiled: Shared Handoff Sample ...
+642 assumption reports as expected in 502 s, peak RSS 1342652416 bytes, storage 2067612 KiB
 ```
 
 `./dev trial` works in a temporary copy and prints the folder with the log. It keeps compiled proofs in `$tools/proofs`, so a second run with the same Python [loads them](harness.md#reuse-compiled-proofs).
@@ -70,4 +70,4 @@ Some checks remain on the maintainer’s machine: the comparison with QEMU in K0
 | Apple M3 Pro, macOS 27.0.1 | Python 3.12.8, Z3 4.13.0 | 21 min | 8 min |
 | AMD Ryzen 3 5300U, Ubuntu 26.04.1 | Python 3.14.4, Z3 4.8.12 | 34 min | 16 min |
 
-These runs were made before K1.1 to K1.3 were added. Their three files compile in a few seconds.
+These runs were made before K1.1 to K1.5 were added. Their six files compile in about 15 seconds on the Mac.
