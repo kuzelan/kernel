@@ -71,7 +71,7 @@ Definition settled (c : mword 8) : Prop := pmpWriteCfg c c = Interface.Ret c.
 | `ra` is `r`, a multiple of 4 | The profile has no compressed instructions | The caller |
 | The 13 words are in memory at `b`, which is [admitted](#placement) | | The loader (K2.5), and K7.1 for the final image |
 | No lock in the slots 0 to 15 | A write to a locked slot does nothing. A lock could also take away the fetch of the routine, even one in a later slot that this slot has covered so far. Some states with a lock would work too. The theorem does not cover them | K2.6 at boot. No byte that K1.5 accepts has a lock |
-| The seven other bytes in the same configuration register are `settled`: writing one back to itself leaves it as it is | One instruction writes all eight. The model changes a byte with bit 5 or 6, or with write but no read. A neighbour with 0x20 becomes 0x00 | K2.6 at boot. Later it always holds: **everything that the model's own write stores is settled** (`written_settled`) |
+| The seven other bytes in the same configuration register are `settled`: writing one back to itself leaves it as it is | One instruction writes all eight. The model changes an unlocked byte with bit 5 or 6, or with write but no read. A neighbour with 0x20 becomes 0x00 | K2.6 at boot. Later it always holds: **everything that the model's own write stores is settled** (`written_settled`) |
 | For slot 15: entry 16 is no locked TOR entry | It would block the write to the address of slot 15 | The platform. `Entry` does not speak of entry 16, and it cannot be read here. It is one of the [`platform_registers`](k11-rocq.md), so K2.6 takes this as a premise and K2.9 has it in its `target` |
 | `Masked s b`, the state of the hart | See below | See below |
 
@@ -82,7 +82,7 @@ Definition settled (c : mword 8) : Prop := pmpWriteCfg c c = Interface.Ret c.
 | The PC is `a`. The mode is Machine. MIE is clear in `mstatus` | K2.6 at boot, K3.2 after a trap |
 | The hart is active, no landing pad is expected, no trigger event is recorded, the memory map is that of the profile, and there is no `tohost` device: `hart_state`, `elp`, `written_trigger_index`, `pma_regions`, `htif_tohost_base` | The platform. All five are `platform_registers`, with the same rows as entry 16 |
 
-**Everything else is free:** all other bits of `mstatus`, `mie`, `mip`, `misa`, `mhartid`, `menvcfg`, the counters and their filters. So every interrupt may be enabled and pending. K0.9's lemma for one call, `turns_at`, fixes most of these, because it also serves User mode. For Machine mode with MIE clear, `masked_call` in `Masked.v` proves it without them, for any one instruction. The routine and both failure proofs use it.
+**Everything else is free:** all other bits of `mstatus`, `mie`, `mip`, `misa`, `mhartid`, `menvcfg`, the counters and their filters. So every interrupt may be enabled and pending. K0.9's lemma for one call, `turns_at`, fixes most of these, because it also serves User mode. For Machine mode with MIE clear, `masked_call` in `Masked.v` proves it without them, for any one instruction that makes no access to memory. The routine and both failure proofs use it.
 
 **The clock.** Before each instruction the state may change by any list of writes to `mcycle` and `mtime`. The tick of the model's clock is such a list. K0.10 has proved it for the case that `mcountinhibit` and `mcyclecfg` are zero (`ticks`), and then the tick writes both. Where cycles are not counted, the model writes only `mtime`. This is no statement about real time.
 
@@ -167,7 +167,7 @@ In both, only PC, nextPC, `mip`, `minstret`, `mcycle`, `mtime` and the two regis
 
 **The fetch at b + 48 is a real premise.** A locked TOR entry can cover the branches and deny the last word. Then the branch goes to an instruction that the hart cannot fetch. That is an exception, and nothing is claimed about it. K1.11 adds a path for unexpected exceptions. Under the conditions of `Asked` there is no lock, so this cannot happen there.
 
-**The slot may be on when the routine fails.** With a locked TOR entry in the next slot the byte is stored and the address is not. Then the slot is on with its old address. Containment still holds. There is no code that cleans this up. K1.11 has to know it, because it adds the paths for failures inside a switch.
+**The slot may be on when the routine fails.** With a locked TOR entry in the next slot the byte is stored and the address is not. If the routine was asked for another address and for a byte that is on, as in run 6 [below](#table-of-runs-and-controls), the slot is then on with its old address. Containment still holds. There is no code that cleans this up. K1.11 has to know it, because it adds the paths for failures inside a switch.
 
 ## Placement
 
@@ -184,9 +184,9 @@ The files have one segment each and go through [K0.4's extractor](../evidence/K0
 | `kernel/slot.s` | The routine for slot 1. **`kernel/` is new, for code of the kernel.** The programs of K0 were fixtures and stay in `proof/` |
 | `kernel/README.md` | Each kernel instruction in an image, with the theorem that covers it or "not covered" |
 | `proof/k1/slot.ld`, `proof/k1/Image.lean` | The linker script and the Lean check of the two files |
-| `proof/k1/Masked.v` | One call in Machine mode with MIE clear, for any instruction |
+| `proof/k1/Masked.v` | One call in Machine mode with MIE clear, for any instruction that makes no access to memory |
 | `proof/k1/Unlocked.v` | Without a lock Machine mode may fetch from all of the RAM |
-| `proof/k1/Packed.v` | What the instructions for the PMP registers do for any contents, one lemma for all slots |
+| `proof/k1/Packed.v` | What the instructions for the PMP registers read and write, with one lemma for all slots |
 | `proof/k1/Code.v` | `slot_code`, and that its words are its instructions |
 | `proof/k1/Routine.v` | `Asked` and the claims 1 to 3 |
 | `proof/k1/Stuck.v` | Claim 4 |
@@ -204,7 +204,7 @@ The slots that are not mentioned hold zeros. `busy` is: slot 0 has 0x1d with 0x2
 | ---: | --- | --- | ---: | --- | --- | --- |
 | 1 | `busy` | 0x1b, P | 256 | 1d 1b 19 | 0x200005ff, P, 0x20000bff | (19, 0x20000000) (00, 0x20000000) (00, P) (1b, P) |
 | 2 | `busy` | 0, 0 | 256 | 1d 00 19 | 0x200005ff, 0, 0x20000bff | (19, 0x20000000) (00, 0x20000000) (00, 0) |
-| 3 | Zeros. The timer is enabled and pending | 0x1d, P | 256 | 00 1d 00 | 0, P, 0 | (00, 0) (00, P) (1d, P) |
+| 3 | Zeros. The timer is enabled and due | 0x1d, P | 256 | 00 1d 00 | 0, P, 0 | (00, 0) (00, P) (1d, P) |
 | 4 | Slot 1 has 0x80, off and locked | 0x1b, **0** | **48** | 00 80 00 | 0, 0, 0 | (80, 0) |
 | 5 | Zeros | 0x1b, 2^54 | **48** | 00 1b 00 | 0, 0, 0 | (00, 0) (1b, 0) |
 | 6 | Slot 1 has 0 with 5, slot 2 has 0x89 with 7, a locked TOR entry | 0x1b, P | **48** | 00 1b 89 | 0, 5, 7 | (00, 5) (1b, 5) |
@@ -222,14 +222,14 @@ A control changes the assembly source in a disposable copy and links again. The 
 | `blind` | The second branch is `bne t2, t2, fail` | 5 and 6 **return**. Slot 1 is on with an address that nobody asked for |
 | `always` | The second branch is `beq t2, t2, fail` | 1, 2, 3 and 8 **fail**. This routine is too strict |
 
-`lane` is the row's control. In run 1 its own comparison passes, because it reads the wrong lane too. The code cannot notice this, and only the theorem does. With `early` the final registers are right, so only the order shows it.
+`lane` is the row's control. In run 1 its own comparison passes, because it reads the wrong lane too. The code cannot notice this, and only the theorem does. With `early` the final bytes and addresses are right, so only the order shows it.
 
 The words of the routine and of each control ran in the pinned model at both bases before this specification was frozen. The answers come from these runs, which are no evidence.
 
 ## Checks
 
 * `tools/proofs.py` links the two files, checks them and compiles the new proofs **after** those of K0. The four new controls and the clean trial have them. The controls of K0.11, K0.12 and K1.1 to K1.7 leave them out.
-* **Assumptions.** The theorems about whole calls list the 73 functions that the model leaves undefined, as those of K0 do, and no other. Those about one instruction list a part of these, and pure lemmas none. The tool has the exact list for each. No axiom, no admitted lemma.
+* **Assumptions.** The theorems about whole calls list 73 of the 83 functions that the model leaves undefined, as those of K0 do, and nothing else. Those about one instruction list a part of these, and pure lemmas none. The tool has the exact list for each. No other axiom, no admitted lemma.
 * `tools/k1_verify.py` runs all trials of the stage. This step changes the proof tools. So the full run also needs `tools/proofs.py` with `--fresh`, which compiles every machine proof again, and `tools/k12_verify.py --phase proof`, which rechecks those of K0.5 to K0.12 in one file.
 * **The proofs of K1 join that recheck at K1.12,** as [planned](harness.md#checkpoints) and as in the earlier checkpoints of this stage. K1.8 has the first theorems of K1 that use functions which the model leaves undefined. Until then two things stay open for them: which of these functions each finished theorem takes, and the check of the restated obligations. The recheck then needs the seven new files and the linked bytes, after the files of K0.10 and K1.7. All names are new, and the verifier compares them.
 * **The count of kernel code** in the README comes from `kernel/README.md`. A test compares that list with the words of the linked file, and looks up each theorem.
