@@ -8,8 +8,8 @@ K1.9 has no kernel code. The three files in `proof/k1` follow `Readback.v` and p
 of K0.5–K0.12. Compile the model's existing `Config.v` before these files. `Stores.v` imports it for `k03_regions`.
 
 * **`Priority.v`.** For any list that passes K1.7, the first entry sharing a byte decides each PMP check.
-* **`Windows.v`.** With the window of A, B or S in a layout that fits, PMP allows a User access exactly if one
-  part covers every byte and the role has that right. One vector of address values serves all three roles.
+* **`Windows.v`.** With the window of A, B or S in a layout that fits, one PMP check in User passes exactly if one
+  part covers its whole range and the role has that right. One vector of address values serves all three roles.
 * **`Stores.v`.** Under the premises below, `checked_mem_write` issues only authorised writes, even before a fault.
 
 ## The first entry
@@ -117,7 +117,8 @@ The table gives the configuration bytes in slot order and the example's start ad
 
 One write of `pmpcfg0` updates the slots [byte by byte](k1-slot.md#order-and-synchronisation). To switch this
 way, setup must write and separately compare all eight encoded addresses, also those of slots that are off.
-No switch may change them. A following TOR entry could use an inactive slot's address, but K1.7 refuses TOR.
+No switch may change them. Slots 8 to 15 must stay off, because this write does not reach them. A following TOR
+entry could use an inactive slot's address, but K1.7 refuses TOR.
 `readback_matches` ignores that address in the outgoing window. For example, A's comparison passes with the value
 of A's data, 0x200045ff, in inactive slot 3. With B's bytes, B's comparison fails and User PMP allows an eight-byte
 write at 0x80011000 (A) and refuses it at 0x80013000 (B). K1.10 must check the target window before committing
@@ -173,7 +174,7 @@ It leaves the answer free and says nothing about which writes commit. Only the e
 | Premise | Who supplies it |
 | --- | --- |
 | `Fits f L` | K2.3 on the host and K2.7 at boot |
-| `window_of r L asked` and `reads_as s asked` | K1.10–K1.12 at commit, K2.9 at handoff, K3.5 at user entry |
+| `window_of r L asked` and `reads_as s asked` | K1.10–K1.12 at commit, K2.9 at handoff to an active role, K3.5 at entry |
 | `register_lookup htif_tohost_base s = None` | The platform, as in [K1.8](k1-slot.md#entry-conditions) |
 | Plain User store, flags clear, width 1, 2, 4 or 8 | K3.6, for the instructions to which this applies |
 
