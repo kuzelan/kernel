@@ -26,6 +26,7 @@ import k12_verify
 PINS = {
     "docs/k1-regions.md": "c30c59b5861c0fa69a768112114a4dff8b0033fb8067f2998d2b959c1f33fe7a",
     "docs/k1-entries.md": "63b6d1db9b932d49fbc1ac4dd29ee8216b6130e3722fb5fcdd68ee4b071136f8",
+    "docs/k1-encoding.md": "a1c6ed9253487e1c6e47556f1e4b105a64388af08a56d74bf7baa3ef62a9ae36",
     "proof/k11/Shared.v": "f2f7e623a005b881dc92d4f4fcf2cfb66488f7219aa9561c17aad3197c02c486",
     "proof/k1/Address.v": "fbab71c5932a920b60899af63977f98f72fd24cdbf0bfae858a775e4402452c3",
     "proof/k1/Region.v": "432edb904307a2687290ff139f1f549f3fe2380a4080701eeb9a6ac68a00a3fb",
@@ -33,17 +34,25 @@ PINS = {
     "proof/k1/Napot.v": "dbb00708221843f3db085e30e615dc989e65f09181cc5aafb80bc1960eee525c",
     "proof/k1/Representable.v": "de8071d2645a870d487fb610c6d314122b0459b1a3fe81282d9f3607612e380f",
     "proof/k1/Rights.v": "5989c37a0c3771df954d0c584d839eeab4c42440371d7f41b531d4dd74e3d2a7",
+    "proof/k1/Blocks.v": "eb3dbe70c998e8c485c867d69b9282fb771ea3b53868d6aab8f31c77ef0815ba",
+    "proof/k1/Encoder.v": "ad30551201ba12f83612f49af4de40b8570025e840807fd018a7fa494c68869f",
+    "proof/k1/Decoder.v": "e632f5bb9b5a02e84134afb8f743236a945d93855a621416ad6201d5c1d660c5",
+    "proof/k1/Slots.v": "20282fd8e1093a2234e9b26f1d1bcd5f6565161c2d37e58fa4e305cda0f70b08",
+    "proof/k1/Readback.v": "001d29dd8fc07acbee724dc540720f8b5df1d3cecc72a5a5ce4acefedf31903f",
 }
 REQUIRED = {"tools/test_k1_rocq.py", "tools/test_k1_verify.py", *PINS}
 # Each phase is one trial, with its step and kind. A mutation has the name of its control.
-PHASES = {"proof": ("K1.5", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
+PHASES = {"proof": ("K1.7", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
           "wrap": ("K1.2", "mutation"), "touching": ("K1.3", "mutation"), "overlap": ("K1.3", "mutation"),
           "alias": ("K1.3", "mutation"), "shifted": ("K1.4", "mutation"), "uneven": ("K1.4", "mutation"),
           "small": ("K1.4", "mutation"), "oversized": ("K1.4", "mutation"), "strict": ("K1.4", "mutation"),
           "executable": ("K1.5", "mutation"), "writeonly": ("K1.5", "mutation"), "locked": ("K1.5", "mutation"),
           "readonly": ("K1.5", "mutation"), "overgrant": ("K1.5", "mutation"),
+          "flipped": ("K1.6", "mutation"), "doubled": ("K1.6", "mutation"), "narrow": ("K1.6", "mutation"),
+          "capped": ("K1.6", "mutation"), "hidden": ("K1.7", "mutation"), "zeroed": ("K1.7", "mutation"),
+          "grained": ("K1.7", "mutation"), "extra": ("K1.7", "mutation"),
           "match": ("K0.11", "mutation"), "width": ("K0.12", "mutation"), "vector": ("K0.12", "mutation"),
-          "restore": ("K1.5", "restore")}
+          "restore": ("K1.7", "restore")}
 # The proofs that a control changes and Rocq still accepts. A control of K1 has none.
 REACHED = {"match": ("Shared", "Handoff"), **k12_verify.REACHED}
 NAMES = list(k1_rocq.THEOREMS)
@@ -53,14 +62,19 @@ ABSENT = {"match": ("Sample", "Facts", "Instances", *NAMES),
           **{name: (broken, *k10_externs.MODULES, "Once")
              for name, (broken, _) in k12_verify.driver.CONTROLS.items()},
           **{name: NAMES[NAMES.index(broken):] for name, (broken, *_) in k1_rocq.CONTROLS.items()}}
-# The names that a file of K1 declares: definitions and theorems, the constructor of a record and its fields.
+# The names that a file of K1 declares: definitions and theorems, the constructor of a record and its fields, and the
+# constructors of an inductive type.
 DECLARED = re.compile(r"^(?:Local )?(?:Theorem|Lemma|Definition|Fixpoint|Inductive|Record|Class|Ltac)\s+(\w+)|"
                       r":= (\w+)(?= \{)|[{;]\s*(\w+) :\s", re.M)
+INDUCTIVE = re.compile(r"^Inductive .*?\.(?!\S)", re.M | re.S)
 
 
 def check_names(own, others):
     """The recheck at the end of the stage puts all proofs in one file. So a name of K1 may stand nowhere else."""
+    own = [re.sub(r"\(\*.*?\*\)", "", text, flags=re.S) for text in own]
     names = [name for text in own for found in DECLARED.findall(text) for name in found if name]
+    names += [name for text in own for cases in INDUCTIVE.findall(text)
+              for name in re.findall(r"(?::=|\|)\s*(\w+)", cases)]
     used = {word for text in others for word in re.findall(r"\w+", text)}
     clashes = sorted(name for name in set(names) if name in used or names.count(name) > 1)
     require(not clashes, f"used before: {clashes}")
