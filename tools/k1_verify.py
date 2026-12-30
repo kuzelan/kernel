@@ -30,7 +30,7 @@ PINS = {
     "docs/k1-entries.md": "63b6d1db9b932d49fbc1ac4dd29ee8216b6130e3722fb5fcdd68ee4b071136f8",
     "docs/k1-encoding.md": "a1c6ed9253487e1c6e47556f1e4b105a64388af08a56d74bf7baa3ef62a9ae36",
     "docs/k1-slot.md": "3ceda7d7d896c331a2946daf2b0e15290eca2e476c2c214ccea9f191be873133",
-    "docs/k1-window.md": "70244c78e8eeebd859403eadf0a1124d2ad5ecaca4acffeacd071a5f2cfac4e2",
+    "docs/k1-window.md": "16625ac2b092d070af0753379bb3faff157f946f54fe857f241a8d40852be546",
     "proof/k11/Shared.v": "f2f7e623a005b881dc92d4f4fcf2cfb66488f7219aa9561c17aad3197c02c486",
     "proof/k1/Address.v": "fbab71c5932a920b60899af63977f98f72fd24cdbf0bfae858a775e4402452c3",
     "proof/k1/Region.v": "432edb904307a2687290ff139f1f549f3fe2380a4080701eeb9a6ac68a00a3fb",

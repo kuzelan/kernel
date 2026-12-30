@@ -180,7 +180,7 @@ def rejection(control, name, source, code, output):
 
 
 def add(verifier, control):
-    """Put these files in front of the others. They import the definitions of K0.11, which have to come first."""
+    """Put these files after those of K0.11 and Config, which they import, and in front of all others."""
     own = sources(control)
     broken = CONTROLS[control][0] if control in CONTROLS else None
     needed = {theorem: EXTERNALS.get(theorem, set()) for name in own if name != broken

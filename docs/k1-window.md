@@ -120,12 +120,14 @@ way, setup must write and separately compare all eight encoded addresses, also t
 No switch may change them. A following TOR entry could use an inactive slot's address, but K1.7 refuses TOR.
 `readback_matches` ignores that address in the outgoing window. For example, A's comparison passes with the value
 of A's data, 0x200045ff, in inactive slot 3. With B's bytes, B's comparison fails and User PMP allows an eight-byte
-write at 0x80011000 (A) and refuses it at 0x80013000 (B). K1.10 must check the target window before committing the switch.
+write at 0x80011000 (A) and refuses it at 0x80013000 (B). K1.10 must check the target window before committing
+the switch.
 
-Packing active entries first takes at most four slots and requires changing addresses while slots are off.
-`window_exact` covers either placement. [`profile_shape`](../proof/k02/Profile.lean) fixes 16 slots and a four-byte
-grain and also proves `4 ≤ slots`. K2.3 must check the chosen placement's demand. K2.6 checks the observable
-initial machine state against the [profile](k02-profile.md). Undetectable deviations remain for target qualification.
+Packing one entry for each part that the role may use takes at most four slots and requires changing addresses
+while slots are off. `window_exact` covers either placement.
+[`profile_shape`](../proof/k02/Profile.lean) fixes 16 slots and a four-byte grain and also proves `4 ≤ slots`.
+K2.3 must check the chosen placement's demand. K2.6 checks the observable initial machine state against the
+[profile](k02-profile.md). Undetectable deviations remain for target qualification.
 
 ## Split accesses
 
@@ -180,9 +182,9 @@ The timer lies below RAM and the signature device is off. No premise fixes `pma_
 
 **No rollback assumption.** `checked_mem_write` checks each piece with PMP at its own address and width and,
 on success, issues the write before checking the next piece. For this plain store `translate_and_write_value`
-calls `mem_write_ea` after the translation and before the write. That function checks all pieces ahead and may
-announce addresses without writing memory. In A's eight-byte example
-at 0x80011ffc with `k03_regions`, `checked_mem_write` issues a four-byte write before the fault at 0x80012000.
+calls `mem_write_ea` after the translation and before the write. That function checks the pieces in order, stops at
+the first fault and may announce addresses without writing memory. In A's eight-byte example at 0x80011ffc with
+`k03_regions`, `checked_mem_write` issues a four-byte write before the fault at 0x80012000.
 `vmem_write_addr` faults there without issuing a write. K3.6 must allow for partial effects under ISA 1.12 §3.7.1.
 
 [K0.12](k12-spec.md#outcome-of-a-load) proves a whole User load in one 4 KiB window. There a late fault keeps
