@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import k05_externs
 from k06_verify import direct
 import k1_rocq
+import k1_slot
 from test_k11_rocq import CLOSED, OTHERS
 
 class Stage(unittest.TestCase):
@@ -18,7 +19,8 @@ class Stage(unittest.TestCase):
 
     def test_each_control_changes_one_place_and_stops_there(self):
         clean, order = k1_rocq.sources(None), list(k1_rocq.THEOREMS)
-        self.assertEqual({path.stem for path in Path("proof/k1").glob("*.v")}, set(order))
+        self.assertEqual({path.stem for path in Path("proof/k1").glob("*.v")},
+                         {*order, *k1_slot.THEOREMS} - {k1_slot.LINKED})
         self.assertEqual(k1_rocq.sources("match"), {})
         for control, (broken, *_) in k1_rocq.CONTROLS.items():
             changed = k1_rocq.sources(control)

@@ -13,6 +13,13 @@ def instructions(root):
             for name in ('loads', 'others')]
 
 
+def kernel_code(root, done):
+    """The instructions in kernel/README.md: those with one name of a theorem, if their step is finished, and all."""
+    text = (root / 'kernel/README.md').read_text(encoding='utf-8')
+    rows = re.findall(r'^\| (K\d\.\d+) \| .* \| (.*) \|$', text, re.M)
+    return sum(step in done and bool(re.fullmatch(r'`\w+`', theorem)) for step, theorem in rows), len(rows)
+
+
 def target_checks(root):
     text = (root / 'docs/k02-profile.md').read_text(encoding='utf-8')
     section = re.search(r'^## Target qualification checklist\n(.*?)(?=^## |\Z)', text, re.M | re.S)[1]
@@ -27,12 +34,12 @@ def table(root, steps, gates, final):
             if path.is_file() and not UNFINISHED.search(path.read_text(encoding='utf-8'))}
     loads, others = instructions(root)
     proved = loads if 'K0.12' in done else 0
-    for key, missing in (('K1.8', 'the instructions of the linked kernel'), (final, 'the accepted M5 criteria')):
-        if key in done:
-            raise ValueError(f'{key} is finished, so dev_coverage.py has to count {missing}')
+    covered, linked = kernel_code(root, done)
+    if final in done:
+        raise ValueError(f'{final} is finished, so dev_coverage.py has to count the accepted M5 criteria')
     rows = [('Roadmap steps accepted', f'{len(done)} of {len(steps)}'),
             ('Enabled instructions proved for any operands', f'{proved} of {loads + others}, the loads'),
-            ('Kernel code covered by a theorem', 'none, there is no kernel code yet'),
+            ('Kernel code covered by a theorem', f'{covered} of {linked} linked instructions'),
             ('Checks on the target machine', f'0 of {target_checks(root)}'),
             ('M5 criteria', f'0 of {len(gates)}')]  # open until the final review
     return '| Measure | Covered |\n| --- | --- |\n' + ''.join(f'| {name} | {value} |\n' for name, value in rows)

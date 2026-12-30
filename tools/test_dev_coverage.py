@@ -17,7 +17,7 @@ class Coverage(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        for name in ('docs', 'evidence', 'proof/k12'):
+        for name in ('docs', 'evidence', 'kernel', 'proof/k12'):
             shutil.copytree(dev.ROOT / name, self.root / name)
         self.steps = dev.plan(dev.ROOT)
         self.gates = dev.gates(self.steps)
@@ -47,17 +47,24 @@ class Coverage(unittest.TestCase):
         self.assertEqual(accepted(), before - 1)
         self.assertIn('| 0 of 60, the loads |', self.table())
 
-    def test_kernel_code_and_criteria_need_a_count(self):
+    def test_kernel_code_counts_when_its_record_is_finished(self):
+        record = self.root / 'evidence/K1.8.md'
+        record.write_text('**Status: open.**', encoding='utf-8')
+        self.assertIn('| 0 of 13 linked instructions |', self.table())
+        record.write_text('Finished.\n', encoding='utf-8')
+        self.assertIn('| 13 of 13 linked instructions |', self.table())
+        self.change('kernel/README.md', '| `stays_stuck` |', '| `not covered` |')
+        self.assertIn('| 12 of 13 linked instructions |', self.table())
+
+    def test_criteria_need_a_count(self):
         (self.root / 'evidence/K7.3.md').write_text('Finished.\n', encoding='utf-8')
         self.assertIn('| M5 criteria | 0 of 5 |', self.table())
-        for key in ('K1.8', dev.FINAL):
-            record = self.root / f'evidence/{key}.md'
-            record.write_text('**Status: Provisional.**', encoding='utf-8')
-            self.assertIn('no kernel code yet', self.table())
-            record.write_text('Finished.\n', encoding='utf-8')
-            with self.assertRaisesRegex(ValueError, f'{key} is finished'):
-                self.table()
-            record.unlink()
+        record = self.root / f'evidence/{dev.FINAL}.md'
+        record.write_text('**Status: open.**', encoding='utf-8')
+        self.assertIn('| M5 criteria | 0 of 5 |', self.table())
+        record.write_text('Finished.\n', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, f'{dev.FINAL} is finished'):
+            self.table()
 
     def test_closed_target_check_needs_a_count(self):
         self.assertIn('| 0 of 16 |', self.table())

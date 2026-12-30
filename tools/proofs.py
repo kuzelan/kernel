@@ -26,6 +26,7 @@ import k05_externs
 import k05_image
 from k06_verify import direct
 import k1_rocq
+import k1_slot
 import k11_rocq
 import k12_verify
 
@@ -163,7 +164,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("cache", "lean", "store"):
         parser.add_argument(name, type=Path)
-    parser.add_argument("--control", choices=("match", *k12_verify.driver.CONTROLS, *k1_rocq.CONTROLS),
+    parser.add_argument("--control", choices=("match", *k12_verify.driver.CONTROLS, *k1_rocq.CONTROLS, *k1_slot.CONTROLS),
                         help="apply the control of K0.11, one of K0.12's or one of stage K1")
     parser.add_argument("--fresh", action="store_true", help="compile every proof and compare it with the store")
     args = parser.parse_args()
@@ -177,7 +178,8 @@ def main():
     trial = k03.Trial(args.cache)
     trial.roots.append(args.store.resolve())
     prior = k12_verify.step(args.control if args.control in k12_verify.driver.CONTROLS else None)
-    verifier = k11_rocq.add(k1_rocq.add(prior, args.control), args.control)
+    verifier = k1_slot.add(prior, args.control)
+    verifier = k11_rocq.add(k1_rocq.add(verifier, args.control), args.control)
     return replay(verifier, *paths, args.control, trial, args.fresh)
 
 
