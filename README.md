@@ -15,7 +15,7 @@ The maintainer has accepted [K0.1](evidence/K0.1.md) for a finite model of user-
 <!-- coverage: printed by ./dev coverage -->
 | Measure | Covered |
 | --- | --- |
-| Roadmap steps accepted | 18 of 90 |
+| Roadmap steps accepted | 19 of 90 |
 | Enabled instructions proved for any operands | 7 of 61, the loads |
 | Kernel code covered by a theorem | none, there is no kernel code yet |
 | Checks on the target machine | 0 of 16 |

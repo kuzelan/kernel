@@ -36,19 +36,23 @@ PINS = {
     "proof/k1/Rights.v": "5989c37a0c3771df954d0c584d839eeab4c42440371d7f41b531d4dd74e3d2a7",
     "proof/k1/Blocks.v": "3a853f15a8e1d0da292612ab0387ee97a169c92b52ec8a8078d0cfccda1de001",
     "proof/k1/Encoder.v": "12b2c07852f8c749d6b8035db4873f09c3e9787a6b3b4f09fa60f0174309656d",
+    "proof/k1/Decoder.v": "8f0db06dbb65a5557d8030745b482f4f98aac2a387a69f230b5614bec8daf667",
+    "proof/k1/Slots.v": "4f8555e6501195619a7ec31a49ac5930f66bcc84727ef8b6647e9c7c33e0835b",
+    "proof/k1/Readback.v": "75fd48f2f555949472bccc3c9af91eeffc9bd3c79b381296b032290c9a5369cf",
 }
 REQUIRED = {"tools/test_k1_rocq.py", "tools/test_k1_verify.py", *PINS}
 # Each phase is one trial, with its step and kind. A mutation has the name of its control.
-PHASES = {"proof": ("K1.6", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
+PHASES = {"proof": ("K1.7", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
           "wrap": ("K1.2", "mutation"), "touching": ("K1.3", "mutation"), "overlap": ("K1.3", "mutation"),
           "alias": ("K1.3", "mutation"), "shifted": ("K1.4", "mutation"), "uneven": ("K1.4", "mutation"),
           "small": ("K1.4", "mutation"), "oversized": ("K1.4", "mutation"), "strict": ("K1.4", "mutation"),
           "executable": ("K1.5", "mutation"), "writeonly": ("K1.5", "mutation"), "locked": ("K1.5", "mutation"),
           "readonly": ("K1.5", "mutation"), "overgrant": ("K1.5", "mutation"),
           "flipped": ("K1.6", "mutation"), "doubled": ("K1.6", "mutation"), "narrow": ("K1.6", "mutation"),
-          "capped": ("K1.6", "mutation"),
+          "capped": ("K1.6", "mutation"), "hidden": ("K1.7", "mutation"), "zeroed": ("K1.7", "mutation"),
+          "grained": ("K1.7", "mutation"), "extra": ("K1.7", "mutation"),
           "match": ("K0.11", "mutation"), "width": ("K0.12", "mutation"), "vector": ("K0.12", "mutation"),
-          "restore": ("K1.6", "restore")}
+          "restore": ("K1.7", "restore")}
 # The proofs that a control changes and Rocq still accepts. A control of K1 has none.
 REACHED = {"match": ("Shared", "Handoff"), **k12_verify.REACHED}
 NAMES = list(k1_rocq.THEOREMS)
@@ -58,14 +62,18 @@ ABSENT = {"match": ("Sample", "Facts", "Instances", *NAMES),
           **{name: (broken, *k10_externs.MODULES, "Once")
              for name, (broken, _) in k12_verify.driver.CONTROLS.items()},
           **{name: NAMES[NAMES.index(broken):] for name, (broken, *_) in k1_rocq.CONTROLS.items()}}
-# The names that a file of K1 declares: definitions and theorems, the constructor of a record and its fields.
+# The names that a file of K1 declares: definitions and theorems, the constructor of a record and its fields, and the
+# constructors of an inductive type.
 DECLARED = re.compile(r"^(?:Local )?(?:Theorem|Lemma|Definition|Fixpoint|Inductive|Record|Class|Ltac)\s+(\w+)|"
                       r":= (\w+)(?= \{)|[{;]\s*(\w+) :\s", re.M)
+INDUCTIVE = re.compile(r"^Inductive .*?\.$", re.M | re.S)
 
 
 def check_names(own, others):
     """The recheck at the end of the stage puts all proofs in one file. So a name of K1 may stand nowhere else."""
     names = [name for text in own for found in DECLARED.findall(text) for name in found if name]
+    names += [name for text in own for cases in INDUCTIVE.findall(text)
+              for name in re.findall(r"(?::=|\|)\s*(\w+)", cases)]
     used = {word for text in others for word in re.findall(r"\w+", text)}
     clashes = sorted(name for name in set(names) if name in used or names.count(name) > 1)
     require(not clashes, f"used before: {clashes}")

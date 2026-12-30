@@ -20,7 +20,17 @@ THEOREMS = {
         needed_entry legal_stored stored_examples off_unmatched""",
     "Blocks": "block_bound word_number described_block region_block",
     "Encoder": "encoder_answers address_number encode_exact needed_encoded",
+    "Decoder": "decoder_answers ones_block decode_region_exact config_bits decode_exact",
+    "Slots": "match_total result_bind result_catch later_unused",
+    "Readback": "readback_answers same_exact readback_exact decode_inverse written_decoded",
 }
+# The answers of the decoder that no control changes: its first five and its last ten.
+OPEN = ("Some (Opens {| extent_start := 2147483648; extent_size := 8 |} true false false); "
+        "Some (Opens {| extent_start := 2147483648; extent_size := 4096 |} true true false); "
+        "Some (Opens {| extent_start := 72057594037923840; extent_size := 4096 |} true false true); "
+        "Some (Opens {| extent_start := 0; extent_size := 72057594037927936 |} true true false); "
+        "Some (Opens {| extent_start := 2147483648; extent_size := 16 |} true true false)")
+REFUSED = "; ".join(["None"] * 10)
 # Each file with a control has one table of cases with these fixed answers.
 ANSWERS = {
     "Address": "[Some 0; Some 2147483648; Some 72057594037927935; None; None; None]",
@@ -32,6 +42,8 @@ ANSWERS = {
     "Encoder": "[Some (536870912, [false; true; true; false]); Some (536871423, [false; true; true; false]); "
                "Some (18014398509481471, [false; true; true; false]); "
                "Some (9007199254740991, [true; true; false]); None; None; None]",
+    "Decoder": f"[{OPEN}; Some Inactive; Some Inactive; Some Inactive; None; None; {REFUSED}]",
+    "Readback": "[true; true; true; true; false; false; false; false; false; false; false; false; false]",
 }
 TABLE = "Proof. vm_compute. reflexivity. Qed."
 # The file of each control, its one change there and the answers that the changed check gives.
@@ -89,6 +101,15 @@ CONTROLS = {
                "if representable_region e && (extent_size e <? address_space) then",
                "[Some (536870912, [false; true; true; false]); Some (536871423, [false; true; true; false]); "
                "Some (18014398509481471, [false; true; true; false]); None; None; None; None]"),
+    "hidden": ("Decoder", "| _, _ => None", "| _, _ => Some Inactive",
+               f"[{OPEN}; Some Inactive; Some Inactive; Some Inactive; Some Inactive; Some Inactive; {REFUSED}]"),
+    "zeroed": ("Decoder", "| false, false => Some Inactive",
+               "| false, false => if (bv_unsigned v =? 0)%Z then Some Inactive else None",
+               f"[{OPEN}; Some Inactive; None; None; None; None; {REFUSED}]"),
+    "grained": ("Readback", "(extent_size e =? extent_size e')%N", "true",
+                "[true; true; true; true; true; false; false; false; false; false; false; false; false]"),
+    "extra": ("Readback", "(seq 0 (Z.to_nat sys_pmp_count))", "(seq 0 (length asked))",
+              "[true; true; true; true; false; true; true; true; false; false; false; false; false]"),
 }
 
 
