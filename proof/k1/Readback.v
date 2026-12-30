@@ -4,7 +4,7 @@ From stdpp Require Import base bitvector.definitions.
 From SailStdpp Require Import Base ConcurrencyInterfaceTypesV2.
 From Riscv Require Import rv64d_types rv64d.
 From K11 Require Import Shared.
-From K1 Require Import Address Region Napot Representable Rights Blocks Encoder Decoder.
+From K1 Require Import Representable Rights Blocks Encoder Decoder.
 Import ListNotations.
 Local Open Scope Z_scope.
 

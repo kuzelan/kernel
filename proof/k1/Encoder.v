@@ -34,7 +34,7 @@ Theorem encoder_answers :
    Some (2 ^ 54 - 513, [false; true; true; false]); Some (2 ^ 53 - 1, [true; true; false]); None; None; None].
 Proof. vm_compute. reflexivity. Qed.
 
-(* No bit of the address is lost: the word is the number that K1.4 has for this block. *)
+(* No bit of the address is lost: the word is the block_value of K1.4. *)
 Lemma address_number q k : block_value q k < 2 ^ 54 ->
   address_bits (Z_to_bv 64 (Z.of_N (q * 2 ^ (k + 3)))) (Z_to_bv 64 (Z.of_N (2 ^ (k + 3)))) =
   Z_to_bv 64 (Z.of_N (block_value q k)).

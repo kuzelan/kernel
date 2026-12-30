@@ -1,10 +1,10 @@
-(* K1.7. What the values in the two registers of one entry mean. This file imports no encoder. *)
+(* K1.7. What the values in the two registers of one entry mean. The decoder does not use the encoder. *)
 From Stdlib Require Import NArith ZArith List Lia.
 From stdpp Require Import base bitvector.definitions.
 From SailStdpp Require Import Base ConcurrencyInterfaceTypesV2.
 From Riscv Require Import rv64d_types rv64d.
 From K11 Require Import Shared.
-From K1 Require Import Address Region Napot Representable Rights Blocks.
+From K1 Require Import Region Napot Representable Rights Blocks.
 Import ListNotations.
 Local Open Scope N_scope.
 

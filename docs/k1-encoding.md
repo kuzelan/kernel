@@ -2,12 +2,12 @@
 
 [Requirement](steps/01-memory.md) · [Regions](k1-regions.md) · [What one entry can express](k1-entries.md) · [Machine profile](k02-profile.md#target-qualification-checklist) · [Contract v0.5.1](contract.md)
 
-One specification for the third checkpoint of stage K1. K1.6 computes the values for the two registers of a PMP entry. K1.7 goes the other way: it takes any values and says what they mean, and it compares all entries with what was asked for. Together they let later steps notice registers that hold something else than the kernel asked for. **There is no kernel code, register access or machine step in it.** Linked code starts at K1.8.
+One specification for the third checkpoint of stage K1. K1.6 computes the value for the address register of a PMP entry, and takes the configuration byte from K1.5. K1.7 goes the other way: it takes any values of these two registers and reads them as off, as a region with rights, or as refused, and it compares all entries with what was asked for. Together they let later steps notice registers that hold something else than the kernel asked for. **There is no kernel code, register access or machine step in it.** Linked code starts at K1.8.
 
 ## Claim
 
 1. **K1.6, the encoder.** It gives a region the value `v` exactly if a write keeps `v` and a NAPOT entry with `v` matches in the pinned model the bytes of this region and no others. So every region that [K1.4](k1-entries.md#k14--regions-of-one-entry) accepts has its one value, computed with 64-bit operations, and any other region has none. Nothing is rounded.
-2. **K1.7, the decoder.** For every configuration byte and every 64-bit value it says that the entry is off, or which region it opens and for what, or it refuses. It is right and complete against the model's own functions. It refuses an active entry with another mode than NAPOT, with rights that K1.5 refuses or with a value that describes no region. It also refuses every lock and every byte with bit 5 or 6.
+2. **K1.7, the decoder.** For every configuration byte and every 64-bit value it says that the entry is off, or which region it opens and for what, or it refuses. It is right and complete. What its results mean is stated with the model's own functions for the lock, the mode, the match and the rights, and with our checks of K1.2, of K1.5 and of the bits 5 and 6. It refuses an active entry with another mode than NAPOT, with rights that K1.5 refuses or with a value that describes no region. It also refuses every lock and every byte with bit 5 or 6.
 3. **K1.7, after a write.** What the model stores for an encoded region and the byte of a role and a part, in an entry that nothing locks, decodes to what the shared table `authorised` gives this role. If it gives a right, that is this region with exactly its rights. If it gives none, the entry is off.
 4. **K1.7, the comparison.** For a list of at most 16 settings it accepts the registers exactly if each of the first 16 entries means what was asked of it. One more active entry among these makes it fail. A longer list always fails.
 
@@ -19,9 +19,9 @@ All these functions compute. The encoder, the decoder and the comparison also ac
 | --- | --- | --- |
 | `Blocks.v` | Facts about numbers for both steps. No encoder or decoder | `Address.v`, `Region.v`, `Napot.v`, `Representable.v`, `Shared.v` |
 | `Encoder.v` | K1.6 | `Blocks.v`, `Rights.v`, those of `Blocks.v` |
-| `Decoder.v` | K1.7, one entry | `Blocks.v`, `Rights.v`, those of `Blocks.v` |
-| `Slots.v` | K1.7, which entries the model's check of an access uses | `Rights.v`, `Shared.v` |
-| `Readback.v` | K1.7, the write and the comparison | `Encoder.v`, `Decoder.v` and their imports |
+| `Decoder.v` | K1.7, one entry | `Blocks.v`, `Rights.v`, those of `Blocks.v` without `Address.v` |
+| `Slots.v` | K1.7, which entries the model's check of an access uses | `Rights.v` |
+| `Readback.v` | K1.7, the write and the comparison | `Encoder.v`, `Decoder.v`, `Blocks.v`, `Representable.v`, `Rights.v`, `Shared.v` |
 
 **The files of K1.1 to K1.5 stay as they are.** The proof of `representable_exact` has two facts inside it that are needed again: every region that the check accepts is a block of 2^(k+3) bytes, and a value describes only the block that has this value. `Blocks.v` states them as `region_block` and `described_block`.
 
@@ -47,7 +47,7 @@ Definition encode_region (e : Extent) : option (mword 64) :=
 
 **The configuration byte** is `config_for` of [K1.5](k1-entries.md#the-check-1). It computes and is proved there, so K1.6 adds none. It adds up at most 0x18, 1, 2 and 4, which is 31 and fits into its 8 bits. The results are 0x00, 0x19, 0x1b and 0x1d (`legal_exact`, `legal_needed`), so kernel code can take them as constants. Packing eight bytes into one configuration register is K1.8.
 
-**Where this runs is open.** K0.9 computed one value in linked code. The rows of K1.8 to K1.12 and of K2 say that kernel code writes values into the registers, reads them back and checks installed tables. They do not say whether the host, the boot code or the switch computes these values. If the boot code does it for a layout that nobody has checked, it needs the check of K1.4 in 64-bit words too, and that belongs to the row that adds this code.
+**Where this runs is open.** K0.9 computed one value in linked code. The rows of K1.8 to K1.12 and of K2 say that kernel code writes values into the registers, reads them back and checks installed tables. They do not say whether the host, the boot code or the switch computes these values. If the boot code does it for a layout that nobody has checked, it needs the check of K1.4 in 64-bit words too, and that belongs to the row that adds this code. Without it `address_bits` gives all ones for a size below 8, and what a write keeps of that opens the whole address space.
 
 **Why 64 bits matter.** Every layout that `Fits` lies below 4 GiB, and there a 32-bit shift gives the same value. The table of cases has a region near 2^56 for this reason.
 
@@ -66,7 +66,7 @@ Definition decode_region (v : mword 64) : option Extent :=
   if is_region e then Some e else None.
 ```
 
-This follows the table of the ISA for the mode NAPOT, in §3.7.1: with `n` ones at its low end, a value stands for 2^(n+3) bytes, and the bits above the next zero say where. **It is independent of the encoder.** `Decoder.v` does not import `Encoder.v`, and the definitions use neither `block_value` nor `config_for`. The proofs compare it with the model.
+This follows the table of the ISA for the mode NAPOT, in §3.7.1: with `n` ones at its low end and a zero above them, a value stands for 2^(n+3) bytes, and the bits above this zero say where. **It is independent of the encoder.** `Decoder.v` does not import `Encoder.v`, and the definitions use neither `block_value` nor `config_for`. The proofs compare it with the model.
 
 `decode_region_exact`: `decode_region v = Some e <-> is_region e = true /\ Describes v e`, for every `v` and `e`. A board may return anything, so this is about all 2^64 values and not only about those that a write keeps. One of them needs an argument of its own, 2^64 − 1, because `napot_range` leaves it out. In the model an entry with this value matches the byte at 2^56 too, which no region has. So the decoder has to refuse it, and it does.
 
@@ -160,7 +160,7 @@ Definition readback_matches (asked : list Setting) (c : vec (mword 8) 64) (v : v
 
 The model has registers for 64 entries. `later_unused` is the reason why the comparison may stop after 16. It does not say what the answer is. It is about accesses and not about writes: a locked TOR entry 16 could still block a write to the address of entry 15.
 
-**The comparison is about what the entries do, and not about their bits.** It accepts an old address in an entry that is off. So it does not replace the check at boot that all registers hold zeros, which K2.6 needs.
+**The comparison is about settings, and not about every bit.** It accepts an old address in an entry that is off, but no lock and no byte with bit 5 or 6, although such an entry matches nothing either. So it does not replace the check at boot that all registers hold zeros, which K2.6 needs.
 
 **What a list of settings allows for an access is K1.9.** That needs the priority between entries, no match and accesses across a boundary. Nothing here is about them.
 
@@ -234,7 +234,7 @@ A write would drop the bit 2^56 of case 7 without a sign.
 | 1 | As asked | yes | same | same |
 | 2 | As asked, and entry 2 is off with the byte 0x03 and the address P | yes | same | same |
 | 3 | All zeros, and nothing is asked | yes | same | same |
-| 4 | As asked, and entry 16 is active with RWX. The model's check never uses it | yes | same | same |
+| 4 | As asked, and entry 16 is active with RWX. The model's check of a load, a store or a fetch never uses it | yes | same | same |
 | 5 | As asked, but the address of entry 0 is 0x20000001, as with a grain of 16 bytes | no | **yes** | same |
 | 6 | As asked, and entry 15 opens the 4 KiB of P for R | no | same | **yes** |
 | 7 | As asked, and entry 15 has the byte 0x0b, TOR, and the address P | no | same | **yes** |

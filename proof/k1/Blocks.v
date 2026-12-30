@@ -23,8 +23,8 @@ Proof.
   - rewrite Z_to_bv_small, N2Z.id; [reflexivity | change (bv_modulus _) with (2 ^ 64)%Z; lia].
   - rewrite Z2N.id by lia. symmetry. apply Z_to_bv_bv_unsigned.
 Qed.
-(* A register value describes a region exactly if this region is a block and the value is the number of this block. This
-   holds for all values of 64 bits. napot_range leaves out the last one, which has no zero above its ones. *)
+(* A register value describes a region exactly if this region is a block and the value is its block_value. This holds
+   for all values of 64 bits. napot_range leaves out the last one, which has no zero above its ones. *)
 Theorem described_block v e : is_region e = true ->
   (Describes v e <-> exists q k, Z.to_N (bv_unsigned v) = block_value q k /\ e = napot_block q k).
 Proof.

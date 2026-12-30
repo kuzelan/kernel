@@ -1,9 +1,8 @@
-(* K1.7. The model's check of an access uses no entry from the 17th on. *)
+(* K1.7. The model's check of a data load, a data store or an instruction fetch uses only the first 16 entries. *)
 From Stdlib Require Import NArith ZArith Lia.
 From stdpp Require Import base bitvector.definitions.
 From SailStdpp Require Import Base ConcurrencyInterfaceTypesV2.
 From Riscv Require Import rv64d_types rv64d.
-From K11 Require Import Shared.
 From K1 Require Import Rights.
 Local Open Scope Z_scope.
 
