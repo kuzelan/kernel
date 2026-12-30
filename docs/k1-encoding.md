@@ -17,13 +17,13 @@ All these functions compute. The encoder, the decoder and the comparison also ac
 
 | File in `proof/k1` | Content | Imports |
 | --- | --- | --- |
-| `Blocks.v` | Facts about numbers for both steps, taken out of the proof of `representable_exact`. No encoder or decoder | `Address.v`, `Region.v`, `Napot.v`, `Representable.v`, `Shared.v` |
+| `Blocks.v` | Facts about numbers for both steps. No encoder or decoder | `Address.v`, `Region.v`, `Napot.v`, `Representable.v`, `Shared.v` |
 | `Encoder.v` | K1.6 | `Blocks.v`, `Rights.v`, those of `Blocks.v` |
 | `Decoder.v` | K1.7, one entry | `Blocks.v`, `Rights.v`, those of `Blocks.v` |
 | `Slots.v` | K1.7, which entries the model's check of an access uses | `Rights.v`, `Shared.v` |
 | `Readback.v` | K1.7, the write and the comparison | `Encoder.v`, `Decoder.v` and their imports |
 
-**The files of K1.1 to K1.5 stay as they are.** Two short arguments inside the proof of `representable_exact` are needed again: how the two numbers of a block follow from the check, and that a value describes only one region. `Blocks.v` states and proves them as `region_block` and `described_block`.
+**The files of K1.1 to K1.5 stay as they are.** The proof of `representable_exact` has two facts inside it that are needed again: every region that the check accepts is a block of 2^(k+3) bytes, and a value describes only the block that has this value. `Blocks.v` states them as `region_block` and `described_block`.
 
 ## K1.6 · The encoder
 

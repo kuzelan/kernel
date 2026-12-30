@@ -18,6 +18,8 @@ THEOREMS = {
         representable_exact window_representable misaligned_values largest_values""",
     "Rights": """config_answers every_config legal_exact config_rights legal_needed legal_relation legal_mode
         needed_entry legal_stored stored_examples off_unmatched""",
+    "Blocks": "block_bound word_number described_block region_block",
+    "Encoder": "encoder_answers address_number encode_exact needed_encoded",
 }
 # Each file with a control has one table of cases with these fixed answers.
 ANSWERS = {
@@ -27,6 +29,9 @@ ANSWERS = {
     "Representable": "[true; true; true; true; false; false; false; false; false]",
     "Rights": "([true; true; true; true; false; false; false; false; false; false; false; false; false; false], "
               "[27; 25; 29; 0; 0])",
+    "Encoder": "[Some (536870912, [false; true; true; false]); Some (536871423, [false; true; true; false]); "
+               "Some (18014398509481471, [false; true; true; false]); "
+               "Some (9007199254740991, [true; true; false]); None; None; None]",
 }
 TABLE = "Proof. vm_compute. reflexivity. Qed."
 # The file of each control, its one change there and the answers that the changed check gives.
@@ -67,6 +72,23 @@ CONTROLS = {
     "overgrant": ("Rights", "may ExecuteOp in", "may ExecuteOp || may WriteOp in",
                   "([true; true; true; true; false; false; false; false; false; false; false; false; false; false], "
                   "[31; 25; 29; 0; 0])"),
+    "flipped": ("Encoder", "(add_vec_int (shiftr size 3) (-1))",
+                "(xor_vec (add_vec_int (shiftr size 3) (-1)) (Z_to_bv 64 1))",
+                "[Some (536870913, [false; true; true; true]); Some (536871422, [false; false; false; false]); "
+                "Some (18014398509481470, [false; false; false; false]); "
+                "Some (9007199254740990, [false; false; false]); None; None; None]"),
+    "doubled": ("Encoder", "shiftr size 3", "shiftr size 2",
+                "[Some (536870913, [false; true; true; true]); Some (536871935, [false; true; true; true]); "
+                "Some (18014398509481983, [true; true; true; true]); "
+                "Some (18014398509481983, [true; true; true]); None; None; None]"),
+    "narrow": ("Encoder", "shiftr start 2", "shiftr (and_vec start (Z_to_bv 64 0xffffffff)) 2",
+               "[Some (536870912, [false; true; true; false]); Some (536871423, [false; true; true; false]); "
+               "Some (1073741311, [false; false; false; false]); "
+               "Some (9007199254740991, [true; true; false]); None; None; None]"),
+    "capped": ("Encoder", "if representable_region e then",
+               "if representable_region e && (extent_size e <? address_space) then",
+               "[Some (536870912, [false; true; true; false]); Some (536871423, [false; true; true; false]); "
+               "Some (18014398509481471, [false; true; true; false]); None; None; None; None]"),
 }
 
 
