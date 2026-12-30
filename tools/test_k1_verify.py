@@ -16,6 +16,18 @@ class Verifier(unittest.TestCase):
         self.assertEqual(mutations, {"match", *k1_verify.k12_verify.driver.CONTROLS, *k1_rocq.CONTROLS,
                                      *k1_slot.CONTROLS})
 
+    def test_window_trials(self):
+        files = ["Priority", "Windows", "Stores"]
+        self.assertEqual(k1_verify.NAMES[-4:], ["Readback", *files])
+        self.assertTrue({"docs/k1-window.md", *(f"proof/k1/{name}.v" for name in files)} <= k1_verify.PINS.keys())
+        for kind in ("proof", "restore"):
+            self.assertEqual(k1_verify.PHASES[kind], ("K1.9", kind))
+        for control, broken in [("default", "Priority"), ("shadow", "Windows"), ("kept", "Windows"),
+                                ("missing", "Windows"), ("straddle", "Stores")]:
+            self.assertEqual(k1_verify.PHASES[control], ("K1.9", "mutation"))
+            self.assertEqual(k1_verify.ABSENT[control], (*files[files.index(broken):], *k1_slot.THEOREMS))
+            self.assertFalse(k1_verify.REACHED.get(control))
+
     def test_a_trial_may_differ_only_where_its_control_reaches(self):
         clean = dict.fromkeys(k1_verify.MODULES, "key object")
         broken = {name: found for name, found in clean.items() if name not in k1_verify.ABSENT["empty"]}

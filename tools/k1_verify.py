@@ -30,6 +30,7 @@ PINS = {
     "docs/k1-entries.md": "63b6d1db9b932d49fbc1ac4dd29ee8216b6130e3722fb5fcdd68ee4b071136f8",
     "docs/k1-encoding.md": "a1c6ed9253487e1c6e47556f1e4b105a64388af08a56d74bf7baa3ef62a9ae36",
     "docs/k1-slot.md": "3ceda7d7d896c331a2946daf2b0e15290eca2e476c2c214ccea9f191be873133",
+    "docs/k1-window.md": "70244c78e8eeebd859403eadf0a1124d2ad5ecaca4acffeacd071a5f2cfac4e2",
     "proof/k11/Shared.v": "f2f7e623a005b881dc92d4f4fcf2cfb66488f7219aa9561c17aad3197c02c486",
     "proof/k1/Address.v": "fbab71c5932a920b60899af63977f98f72fd24cdbf0bfae858a775e4402452c3",
     "proof/k1/Region.v": "432edb904307a2687290ff139f1f549f3fe2380a4080701eeb9a6ac68a00a3fb",
@@ -52,10 +53,13 @@ PINS = {
     "proof/k1/Routine.v": "78d009d88003ef7b6fd5ba030a9e33b199dd8440f9c98e050d1fbe9faaacf8c3",
     "proof/k1/Stuck.v": "688b4bf67d55c5063aa87379f8bd93e7da8b070526245bc91088eab31c66840d",
     "proof/k1/Placed.v": "938fe0cac8cbc37245aadc47ff79a8979e722ffe6950a8049b68b8173563d30d",
+    "proof/k1/Priority.v": "6f171cd5b1b99c98721dcb2fa13d2b7f549da0a75ac779c8732ce8502ccf95e6",
+    "proof/k1/Windows.v": "89ebaade5576d1805cf5764ec39576c3a96c52a4f58745a04f47468f2583e9be",
+    "proof/k1/Stores.v": "f33c469289eb4e0d0e727fb2225e3e81b29b11c1c11588c0ef752ee9e81cb5c8",
 }
 REQUIRED = {*(f"tools/test_k1_{name}.py" for name in ("image", "rocq", "slot", "verify")), *PINS}
 # Each phase is one trial, with its step and kind. A mutation has the name of its control.
-PHASES = {"proof": ("K1.8", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
+PHASES = {"proof": ("K1.9", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
           "wrap": ("K1.2", "mutation"), "touching": ("K1.3", "mutation"), "overlap": ("K1.3", "mutation"),
           "alias": ("K1.3", "mutation"), "shifted": ("K1.4", "mutation"), "uneven": ("K1.4", "mutation"),
           "small": ("K1.4", "mutation"), "oversized": ("K1.4", "mutation"), "strict": ("K1.4", "mutation"),
@@ -66,9 +70,11 @@ PHASES = {"proof": ("K1.8", "proof"), "unchecked": ("K1.1", "mutation"), "empty"
           "grained": ("K1.7", "mutation"), "extra": ("K1.7", "mutation"),
           "lane": ("K1.8", "mutation"), "early": ("K1.8", "mutation"), "blind": ("K1.8", "mutation"),
           "always": ("K1.8", "mutation"),
+          "default": ("K1.9", "mutation"), "shadow": ("K1.9", "mutation"), "kept": ("K1.9", "mutation"),
+          "missing": ("K1.9", "mutation"), "straddle": ("K1.9", "mutation"),
           "match": ("K0.11", "mutation"), "width": ("K0.12", "mutation"), "vector": ("K0.12", "mutation"),
-          "restore": ("K1.8", "restore")}
-# The files that a control changes and Rocq still accepts. A control of K1.1 to K1.7 has none.
+          "restore": ("K1.9", "restore")}
+# The files that a control changes and Rocq still accepts. The controls in k1_rocq have none.
 REACHED = {"match": ("Shared", "Handoff"), **k12_verify.REACHED, **dict.fromkeys(k1_slot.CONTROLS, (k1_slot.LINKED,))}
 NAMES, SLOT = list(k1_rocq.THEOREMS), list(k1_slot.THEOREMS)
 MODULES = {*k11_rocq.MODULES, *NAMES, *k12_verify.step(None).MODULES, *SLOT}
