@@ -2,14 +2,14 @@
 
 [Requirement](steps/01-memory.md) · [What one entry can express](k1-entries.md) · [Register values and what they mean](k1-encoding.md) · [Machine profile](k02-profile.md#target-qualification-checklist) · [Contract v0.5.1](contract.md)
 
-One specification for the fourth checkpoint of stage K1. A slot is one entry of the PMP, with its configuration byte and its address register. K1.6 and K1.7 say which values a slot should hold and what values mean. K1.8 is the first code of the kernel that writes them. It switches one slot off, writes its address, writes its byte, reads both back, and returns only if they are what was asked for. If not, it goes to an instruction that jumps to itself.
+One specification for the fourth checkpoint of stage K1. A slot is one entry of the PMP, with its configuration byte and its address register. K1.6 and K1.7 say which values a slot should hold and what values mean. K1.8 is the first code of the kernel that writes them. It switches one slot off, writes its address, writes its byte, reads both back, and returns only if they are what was asked for. If not, it goes to an instruction that jumps to itself. Each of these statements has its own conditions, which follow below.
 
 ## Claim
 
 1. **It works.** From every state that meets the [entry conditions](#entry-conditions), at every [admitted base](#placement) and for each of the 16 slots, the twelve instructions of the routine run and return. Then the slot holds exactly the byte and the address that were asked for. All other bytes and addresses, all registers outside a fixed list and all of the memory are as before. This also holds if the clock moves between any two instructions.
 2. **The order.** The writes to the PMP registers are listed in order. From the first change of the slot until its new address is in place the slot is off. Both registers are read back after the last write and before the return.
-3. **The check is exact.** From the first readback on, with the values that the instructions before it have put into its registers, and for any contents of the PMP registers that allow the fetches, locks included, the routine reaches its return exactly if the slot holds the byte and the address that were asked for. Otherwise it reaches its last instruction.
-4. **It stops there.** From every state that meets the [conditions of `Stuck`](#failure) at the last instruction, the hart stays at it in Machine mode for every number of further calls. The PMP registers keep their values, and the only memory access is the fetch of this instruction. This and the step from each of the two branches need far less than the entry conditions.
+3. **The check is exact.** From the first readback on, from every state that meets the [conditions of `check_exact`](#what-holds-at-the-return), the routine reaches its return exactly if the slot holds the byte and the address that were asked for. Otherwise it reaches its last instruction. The PMP registers may have any contents that allow the fetches of the comparison, locks included.
+4. **It stops there.** From every state that meets the [conditions of `Stuck`](#failure) at the last instruction, the hart stays at it in Machine mode for every number of further calls. The PMP registers keep their values, and the only memory access is the fetch of this instruction. This and the step from each of the two branches, which has [conditions](#failure) too, need far less than the entry conditions.
 5. **The linked bytes.** The routine for slot 1 is linked at two bases. Both files have the same 52 bytes, and these are the instructions of the claims above.
 
 All of this is about the pinned Sail model. What a slot allows for an access is K1.9.
@@ -50,7 +50,7 @@ For slot i the two shifts are by 8·(i mod 8), the address register is `pmpaddr`
 
 It uses no stack and no data. The values come in already encoded. Which code encodes them [stays open](k1-encoding.md#k16--the-encoder).
 
-**K1.10 decides whether it calls this routine.** It may prefer one write that switches all slots off and one that switches them on. The lemmas about the instructions are for all slots and in files of their own, so K1.10 can use them in both cases. Nothing here is built for it in advance.
+**K1.10 decides whether it calls this routine.** It may prefer to switch several slots off with one write, and on with another. One write reaches the eight slots of one configuration register. The lemmas about the instructions are for all slots and in files of their own, so K1.10 can use them in both cases. Nothing here is built for it in advance.
 
 ## Entry conditions
 
@@ -82,7 +82,7 @@ Definition settled (c : mword 8) : Prop := pmpWriteCfg c c = Interface.Ret c.
 | The PC is `a`. The mode is Machine. MIE is clear in `mstatus` | K2.6 at boot, K3.2 after a trap |
 | The hart is active, no landing pad is expected, no trigger event is recorded, the memory map is that of the profile, and there is no `tohost` device: `hart_state`, `elp`, `written_trigger_index`, `pma_regions`, `htif_tohost_base` | The platform. All five are `platform_registers`, with the same rows as entry 16 |
 
-**Everything else is free:** all other bits of `mstatus`, `mie`, `mip`, `misa`, `mhartid`, `menvcfg`, the counters and their filters. So every interrupt may be enabled and pending. K0.9's lemma for one call, `turns_at`, fixes most of these, because it also serves User mode. For Machine mode with MIE clear, `masked_call` in `Masked.v` proves it without them, for any one instruction that makes no access to memory. The routine and both failure proofs use it.
+**Everything else is free:** all other bits of `mstatus`, `mie`, `mip`, `misa`, `mhartid`, `menvcfg`, the counters and their filters. So every interrupt may be enabled and pending. K0.9's lemma for one call, `turns_at`, fixes most of these, because it also serves User mode. For Machine mode with MIE clear, `masked_call` in `Masked.v` proves it without them, for any one instruction that retires, makes no access to memory, and makes the same writes to the registers of a fixed list in every state that the clock and the bookkeeping of the model allow. The routine and both failure proofs use it.
 
 **The clock.** Before each instruction the state may change by any list of writes to `mcycle` and `mtime`. The tick of the model's clock is such a list. K0.10 has proved it for the case that `mcountinhibit` and `mcyclecfg` are zero (`ticks`), and then the tick writes both. Where cycles are not counted, the model writes only `mtime`. This is no statement about real time.
 
@@ -154,7 +154,7 @@ Record Stuck (mem : ram) (s : regstate) (a : Z) : Prop := {
   stuck_masked : Masked s a; stuck_place : InRam a; stuck_word : read_le32 mem a = 0x0000006f; stuck_fetch : may_fetch s a }.
 ```
 
-`InRam a` says that `a` is a multiple of 4 in the RAM of the profile. The PMP registers may hold anything else, locks and TOR included.
+`InRam a` says that `a` is a multiple of 4 in the usable RAM, 0x80000000 ≤ a and a + 4 ≤ 0x87e00000. The PMP registers may hold anything else, locks and TOR included.
 
 | Theorem | Statement |
 | --- | --- |
@@ -165,13 +165,13 @@ In both, only PC, nextPC, `mip`, `minstret`, `mcycle`, `mtime` and the two regis
 
 **Containment** is meant in this sense, from every state that meets `Stuck`. No user code runs again, and no later instruction of the routine or of its caller. A reset, a nonmaskable interrupt and a change of the memory from outside are not covered.
 
-**The fetch at b + 48 is a real premise.** A locked TOR entry can cover the branches and deny the last word. Then the branch goes to an instruction that the hart cannot fetch. That is an exception, and nothing is claimed about it. K1.11 adds a path for unexpected exceptions. Under the conditions of `Asked` there is no lock, so this cannot happen there.
+**The fetch at b + 48 is a real premise.** A locked TOR entry can cover the branches and deny the last word. Then the branch goes to an instruction that the hart cannot fetch. That is an exception, and nothing is claimed about it. K1.11 adds a path for unexpected exceptions. Under the conditions of `Asked` no slot from 0 to 15 has a lock, so this cannot happen there.
 
-**The slot may be on when the routine fails.** With a locked TOR entry in the next slot the byte is stored and the address is not. If the routine was asked for another address and for a byte that is on, as in run 6 [below](#table-of-runs-and-controls), the slot is then on with its old address. Containment still holds. There is no code that cleans this up. K1.11 has to know it, because it adds the paths for failures inside a switch.
+**The slot may be on when the routine fails.** In run 6 [below](#table-of-runs-and-controls) the next slot has a locked TOR entry. It blocks the write to the address, but not the one to the byte. At the end the slot is on with its old address. The conditions of `Stuck` hold there, so this is contained as well. There is no code that cleans this up. K1.11 has to know it, because it adds the paths for failures inside a switch.
 
 ## Placement
 
-Every base b with b mod 4 = 0, 0x80000000 ≤ b and b + 52 ≤ 0x87e00000, which is the RAM of the profile. The branches and the jump are relative, and no address is a constant in the code or in a theorem.
+Every base b with b mod 4 = 0, 0x80000000 ≤ b and b + 52 ≤ 0x87e00000. This is the RAM of the profile without its last 2 MiB, which are reserved for the device tree. The branches and the jump are relative, and no address is a constant in the code or in the theorems about it.
 
 One assembly source is linked twice, at 0x80000000 and at 0x87dfffcc. These are the lowest and the highest admitted base. The second one is no multiple of a page. The theorems about the instructions are for words in memory, at every base and for each slot. `linked_words` says that both files have the bytes of `slot_code 1`. A move of the routine repeats only this part. For other bases and slots no file is claimed.
 
@@ -184,8 +184,8 @@ The files have one segment each and go through [K0.4's extractor](../evidence/K0
 | `kernel/slot.s` | The routine for slot 1. **`kernel/` is new, for code of the kernel.** The programs of K0 were fixtures and stay in `proof/` |
 | `kernel/README.md` | Each kernel instruction in an image, with the theorem that covers it or "not covered" |
 | `proof/k1/slot.ld`, `proof/k1/Image.lean` | The linker script and the Lean check of the two files |
-| `proof/k1/Masked.v` | One call in Machine mode with MIE clear, for any instruction that makes no access to memory |
-| `proof/k1/Unlocked.v` | Without a lock Machine mode may fetch from all of the RAM |
+| `proof/k1/Masked.v` | One call in Machine mode with MIE clear, for any instruction that meets the conditions [above](#entry-conditions) |
+| `proof/k1/Unlocked.v` | Without a lock in slots 0 to 15 the PMP lets Machine mode fetch from all of the usable RAM |
 | `proof/k1/Packed.v` | What the instructions for the PMP registers read and write, with one lemma for all slots |
 | `proof/k1/Code.v` | `slot_code`, and that its words are its instructions |
 | `proof/k1/Routine.v` | `Asked` and the claims 1 to 3 |

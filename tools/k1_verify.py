@@ -29,7 +29,7 @@ PINS = {
     "docs/k1-regions.md": "c30c59b5861c0fa69a768112114a4dff8b0033fb8067f2998d2b959c1f33fe7a",
     "docs/k1-entries.md": "63b6d1db9b932d49fbc1ac4dd29ee8216b6130e3722fb5fcdd68ee4b071136f8",
     "docs/k1-encoding.md": "a1c6ed9253487e1c6e47556f1e4b105a64388af08a56d74bf7baa3ef62a9ae36",
-    "docs/k1-slot.md": "74f37a26cac29f436b8882aa86e083c64a025e3acc4c16445358fcd9ecb82788",
+    "docs/k1-slot.md": "3ceda7d7d896c331a2946daf2b0e15290eca2e476c2c214ccea9f191be873133",
     "proof/k11/Shared.v": "f2f7e623a005b881dc92d4f4fcf2cfb66488f7219aa9561c17aad3197c02c486",
     "proof/k1/Address.v": "fbab71c5932a920b60899af63977f98f72fd24cdbf0bfae858a775e4402452c3",
     "proof/k1/Region.v": "432edb904307a2687290ff139f1f549f3fe2380a4080701eeb9a6ac68a00a3fb",
@@ -42,16 +42,16 @@ PINS = {
     "proof/k1/Decoder.v": "e632f5bb9b5a02e84134afb8f743236a945d93855a621416ad6201d5c1d660c5",
     "proof/k1/Slots.v": "20282fd8e1093a2234e9b26f1d1bcd5f6565161c2d37e58fa4e305cda0f70b08",
     "proof/k1/Readback.v": "001d29dd8fc07acbee724dc540720f8b5df1d3cecc72a5a5ce4acefedf31903f",
-    "kernel/slot.s": "a0556abe96254d6061cd107e237dec0b7e298b58ea9ff71146da18c8c6c90a2d",
+    "kernel/slot.s": "b17682c6e9dcda460112af8a3880eb2042aaa28bb2bae1d6a47330c11dabc6ef",
     "proof/k1/slot.ld": "488a204605b3cf2a50aae23c38c077617e5b42904704497c4773c5955b935701",
     "proof/k1/Image.lean": "6f285379f43e68f390901c0effb05df42073a4f5d8845d7bd88a8fee4e5f47f0",
-    "proof/k1/Masked.v": "44dd2df4ea9639eaad3bce2f53472fbb29aaee6a19af7c7ce39216b009ae89ab",
+    "proof/k1/Masked.v": "155b147fbaa9aad220cd83a5d00c0666d94433bf09788b330c07107363653e00",
     "proof/k1/Unlocked.v": "a1670973959d4978de1dfd20235d480405940e435b85c55771469228e511e271",
     "proof/k1/Packed.v": "512c5ffd0c9ca9d524e1b80d4ce52d7cd9eecc03e81cabf89a160e6d059c8022",
     "proof/k1/Code.v": "2e76dd91074ab417d4e57aa1a601b8741cc4ebb336d40376ac9e58fb8d3e23de",
     "proof/k1/Routine.v": "78d009d88003ef7b6fd5ba030a9e33b199dd8440f9c98e050d1fbe9faaacf8c3",
     "proof/k1/Stuck.v": "688b4bf67d55c5063aa87379f8bd93e7da8b070526245bc91088eab31c66840d",
-    "proof/k1/Placed.v": "c0a8bfb22a7d22bd1444b78ff08ae84031d6ef3c284239fc1d9bb4d346d3824d",
+    "proof/k1/Placed.v": "938fe0cac8cbc37245aadc47ff79a8979e722ffe6950a8049b68b8173563d30d",
 }
 REQUIRED = {*(f"tools/test_k1_{name}.py" for name in ("image", "rocq", "slot", "verify")), *PINS}
 # Each phase is one trial, with its step and kind. A mutation has the name of its control.

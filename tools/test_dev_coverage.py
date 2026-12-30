@@ -53,7 +53,7 @@ class Coverage(unittest.TestCase):
         self.assertIn('| 0 of 13 linked instructions |', self.table())
         record.write_text('Finished.\n', encoding='utf-8')
         self.assertIn('| 13 of 13 linked instructions |', self.table())
-        self.change('kernel/README.md', '| `stays_stuck` |', '| not covered |')
+        self.change('kernel/README.md', '| `stays_stuck` |', '| `not covered` |')
         self.assertIn('| 12 of 13 linked instructions |', self.table())
 
     def test_criteria_need_a_count(self):

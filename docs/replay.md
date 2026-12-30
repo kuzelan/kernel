@@ -70,4 +70,4 @@ Some checks remain on the maintainer’s machine: the comparison with QEMU in K0
 | Apple M3 Pro, macOS 27.0.1 | Python 3.12.8, Z3 4.13.0 | 21 min | 8 min |
 | AMD Ryzen 3 5300U, Ubuntu 26.04.1 | Python 3.14.4, Z3 4.8.12 | 34 min | 16 min |
 
-These runs were made before K1.1 to K1.8 were added. Their files compile in about two minutes on the Mac.
+These runs were made before K1.1 to K1.8 were added. Their files compile in about two minutes on the Mac. The linked files of K1.8 have been built and compared only there.

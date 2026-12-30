@@ -46,7 +46,8 @@ class Audit(unittest.TestCase):
         for case, log in self.logs.items():
             found = image.audit_log(log, "lean", "zig")
             self.assertEqual((found["case"], found["SlotFiles.v"]), (case, image.sha(image.linked_from_log(log))))
-            self.assertIn(b"slot_high_entry := 0x87dfffcc", image.linked_from_log(log))
+            probes = {name: image.expected_probe(case, name) for name in image.BASES}
+            self.assertEqual(image.rocq_input(probes), image.expected_rocq(case))
 
     def test_other_files_are_refused(self):
         both, more = words("lane"), files(image.WORDS)

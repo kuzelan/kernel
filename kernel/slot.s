@@ -11,7 +11,7 @@ program_slot1:
     slli t1, a1, 8              # its new value there
     csrrc zero, pmpcfg0, t0     # off, before the address changes
     csrrw zero, pmpaddr1, a0
-    csrrs zero, pmpcfg0, t1     # the new byte, with the new address in place
+    csrrs zero, pmpcfg0, t1     # then the new byte
     csrrs t2, pmpcfg0, zero     # read both registers back
     and t2, t2, t0
     bne t2, t1, fail

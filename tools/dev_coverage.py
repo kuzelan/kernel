@@ -14,10 +14,10 @@ def instructions(root):
 
 
 def kernel_code(root, done):
-    """The instructions in kernel/README.md: all of them, and those that a theorem of a finished step covers."""
+    """The instructions in kernel/README.md: those with one name of a theorem, if their step is finished, and all."""
     text = (root / 'kernel/README.md').read_text(encoding='utf-8')
     rows = re.findall(r'^\| (K\d\.\d+) \| .* \| (.*) \|$', text, re.M)
-    return sum(step in done and theorem != 'not covered' for step, theorem in rows), len(rows)
+    return sum(step in done and bool(re.fullmatch(r'`\w+`', theorem)) for step, theorem in rows), len(rows)
 
 
 def target_checks(root):

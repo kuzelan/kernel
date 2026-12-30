@@ -2,7 +2,7 @@
 
 The assembly source of the kernel. The programs in `proof/` that K0 linked were fixtures for single claims and are no part of it.
 
-Each instruction that a linked file contains has one row here. Its last column names the theorem that covers it, or says `not covered`. `./dev coverage` counts these rows for the table in the [overview](../README.md#coverage). It counts a theorem only when the record of its step is finished. A test compares the rows with the words of the linked files and looks up the theorems.
+Each instruction that a linked file contains has one row here. Its last column has the name of the theorem that covers it, or says that it is not covered. `./dev coverage` counts these rows for the table in the [overview](../README.md#coverage). It counts a theorem only when the record of its step is finished. A test compares the rows with the words of the linked files and looks up the theorems.
 
 ## `slot.s`
 

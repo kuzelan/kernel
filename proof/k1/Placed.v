@@ -7,7 +7,7 @@ From K05 Require Import Effects Fixture Entry.
 From K06 Require Import Replies Trap.
 From K07 Require Import Steps.
 From K09 Require Import Loads Program.
-From K1 Require Import Representable Rights Masked Unlocked Packed Code Routine SlotFiles.
+From K1 Require Import Representable Rights Readback Masked Unlocked Packed Code Routine SlotFiles.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Open Scope list_scope.
@@ -20,14 +20,11 @@ Definition file_placed (mem : ram) (b : Z) (bytes : list Z) : Prop :=
 Definition file_alone (b : Z) (bytes : list Z) : ram :=
   fun a => Z_to_bv 8 (if b <=? a then nth (Z.to_nat (a - b)) bytes 0 else 0).
 
-(* The state at the start of a run: some slots with a byte and an address, zeros in the others, the arguments, and the
-   enabled interrupts. The timer is due. *)
-Definition slots_with (l : list (Z * Z * Z)) : vec (mword 8) 64 * vec (mword 64) 64 :=
-  fold_right (fun '(i, c, v) '(cs, vs) => (vec_update_dec cs i (Z_to_bv 8 c), vec_update_dec vs i (Z_to_bv 64 v)))
-    (vector_init 64 (Z_to_bv 8 0), vector_init 64 (Z_to_bv 64 0)) l.
+(* The state at the start of a run: the slots as in l and zeros in the others, the arguments, and the enabled
+   interrupts. The timer is due. *)
 Definition run_start (b : Z) (l : list (Z * Z * Z)) (byte value enabled : Z) : regstate :=
   updated [put_reg PC (Z_to_bv 64 b); put_reg x10 (Z_to_bv 64 value); put_reg x11 (Z_to_bv 64 byte);
-    put_reg x1 (Z_to_bv 64 (b + 256)); put_reg pmpcfg_n (fst (slots_with l)); put_reg pmpaddr_n (snd (slots_with l));
+    put_reg x1 (Z_to_bv 64 (b + 256)); put_reg pmpcfg_n (fst (holding l)); put_reg pmpaddr_n (snd (holding l));
     put_reg mie (Z_to_bv 64 enabled)] (witness_regs false false).
 Definition slot_contents (s : regstate) (i : Z) : Z * Z := (bv_unsigned (slot_byte s i), bv_unsigned (slot_value s i)).
 (* The PC after the calls as an offset, the byte and the address of slots 0 to 2, and those of slot 1 in order, each

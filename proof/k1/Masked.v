@@ -1,6 +1,6 @@
-(* K1.8. One call in Machine mode with MIE clear executes the instruction at the PC, if it makes no access to memory.
-   All other bits of mstatus, the pending and enabled interrupts and the counters may be anything, and the PMP
-   registers anything that allows the fetch. *)
+(* K1.8. One call in Machine mode with MIE clear executes the instruction at the PC. All other bits of mstatus, the
+   pending and enabled interrupts and the counters may be anything, and the PMP registers anything that allows the
+   fetch. The conditions on the instruction are those of masked_call. *)
 From Stdlib Require Import NArith ZArith List Lia.
 From stdpp Require Import base bitvector.definitions.
 From SailStdpp Require Import Base ConcurrencyInterfaceTypesV2.

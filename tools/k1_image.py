@@ -52,9 +52,12 @@ def checked(binding):
     return source.replace(b"-- INPUTS\n", binding.encode())
 
 
+HEADER = "From Stdlib Require Import ZArith List.\nImport ListNotations.\nLocal Open Scope Z_scope.\n"
+
+
 def rocq_input(probes):
     """The bytes that the extractor found, in the order of their addresses."""
-    text = "From Stdlib Require Import ZArith List.\nImport ListNotations.\nLocal Open Scope Z_scope.\n"
+    text = HEADER
     for name, probe in probes.items():
         entry, _, cells = json.loads(probe)
         values = "; ".join(f"{cell[1]:#04x}" for cell in cells if len(cell) == 4)
@@ -105,7 +108,11 @@ def expected_probe(case, name):
 
 
 def expected_rocq(case):
-    return rocq_input({name: expected_probe(case, name) for name in BASES})
+    """The same module, from the fixed bases and words alone. So a mistake in rocq_input shows."""
+    values = "; ".join(f"{byte:#04x}" for byte in code(case))
+    parts = (f"Definition slot_{name}_entry := {base:#x}.\nDefinition slot_{name}_bytes := [{values}].\n"
+             for name, base in BASES.items())
+    return (HEADER + "".join(parts)).encode()
 
 
 def transcript(case, disk, binding, lean, zig):
