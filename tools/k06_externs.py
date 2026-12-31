@@ -18,20 +18,22 @@ def bindings(externals):
     return {**dict.fromkeys(EXPORTS, []), "three_calls": active, "linked_entry": entry}
 
 
-def flatten(name, source, included, body):
+def flatten(name, source, included, body, libraries=None, plain="Read_plain"):
     """One module as part of the open Section. Its reports wait until the Section closes."""
     parts = []
     for line in source.splitlines(keepends=True):
-        local = re.fullmatch(r"From (?:Riscv|K\d\d) Require Import ([\w ]+)\.\n", line)
-        library = re.fullmatch(r"(From \w+ Require) (Import [\w. ]+\.\n)", line)
+        local = re.fullmatch(r"From (?:Riscv|K\d+) Require Import ([\w ]+)\.\n", line)
+        library = re.fullmatch(r"((?:From \w+ )?Require) (Import [\w. ]+\.\n)", line)
         if local:
             imports = local[1].split()
             require(set(imports) <= included, f"{name}: missing imports")
             if "rv64d_types" in imports:
-                parts.append("Import rv64d_types (Read_plain).\n")
+                parts.append(f"Import rv64d_types ({plain}).\n")
         elif library:
-            # K0.5 already loads each library before the Section.
-            require(library[1] + library[2].removeprefix("Import") in body, f"{name}: new library")
+            load = library[1] + library[2].removeprefix("Import")
+            if load not in body:
+                require(libraries is not None, f"{name}: new library")
+                libraries.append(load)
             parts.append(library[2])
         elif not line.startswith("Print Assumptions "):
             parts.append(line)

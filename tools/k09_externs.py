@@ -18,13 +18,13 @@ def bindings(externals):
     return {**dict.fromkeys(EXPORTS, []), "calls": prior["calls"], "linked_load": prior["linked_resume"]}
 
 
-def gather(source):
+def gather(source, pack="existT _"):
     """Replace the report of each lemma by one report of a term that uses them all.
 
     Print Assumptions follows everything a term uses, so the one answer covers every lemma in it."""
     body, after = source.split("End K05Externals.\n")
     exported, witnesses = after.split("Definition witness_", 1)
-    uses = ";\n  ".join(f"existT _ (@{name})" for name in k05.reports(exported))
+    uses = ";\n  ".join(f"{pack} (@{name})" for name in k05.reports(exported))
     exported = re.sub(r"^Print Assumptions \w+\.\n", "", exported, flags=re.M)
     return (f"{body}End K05Externals.\n{exported}Definition every_proof : list {{T : Type & T}} := [\n  {uses}].\n"
             f"Print Assumptions every_proof.\nDefinition witness_{witnesses}")
@@ -38,7 +38,7 @@ def combine(model, sources):
     included = set(PRIOR) - {"Check", "Required", "Resumed"}
     return prior | {
         "Universal": k07.extend(prior["Universal"], sources, included, MODULES, EXPORTS),
-        "UniversalDenied": k07.restate("Denied", sources["Denied"], externals, bindings(externals), "linked_load")}
+        "UniversalDenied": k07.restate("Denied", sources["Denied"], externals, bindings(externals))}
 
 
 def generate(model, sources):

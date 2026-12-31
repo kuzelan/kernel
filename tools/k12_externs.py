@@ -29,7 +29,7 @@ def bindings(externals, whole):
             "decodes": [key for key in pair if key not in SPARED]}
 
 
-def generate(model, sources):
+def combine(model, sources):
     """Return exact sources. Compile with only rv64d_types and riscv_extras. K0.10 is left out of the controls."""
     externals, whole = k05.inventory(model), "Once" in sources
     later = (*k10.MODULES, "Once") if whole else ()
@@ -38,11 +38,14 @@ def generate(model, sources):
     combined, included = result["Universal"], set(k10.PRIOR) - {"Check", "Required", "Resumed", "Denied"}
     if whole:
         combined = k07.extend(combined, sources, included, k10.MODULES, k10.EXPORTS)
-        result["UniversalOnce"] = k07.restate("Once", sources["Once"], externals, k10.bindings(externals),
-                                              "linked_traps")
+        result["UniversalOnce"] = k07.restate("Once", sources["Once"], externals, k10.bindings(externals))
     combined = k07.extend(combined, sources, included, MODULES, EXPORTS)
     bound = bindings(externals, whole)
     for name, used in zip(FIXED, (("decodes",), ("Finishes", "load_pair"))):
-        result["Universal" + name] = k07.restate(name, sources[name], externals, {key: bound[key] for key in used},
-                                                 used[-1])
-    return result | {"Universal": k09.gather(combined)}
+        result["Universal" + name] = k07.restate(name, sources[name], externals, {key: bound[key] for key in used})
+    return result | {"Universal": combined}
+
+
+def generate(model, sources):
+    result = combine(model, sources)
+    return result | {"Universal": k09.gather(result["Universal"])}
