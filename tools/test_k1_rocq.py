@@ -10,12 +10,23 @@ import k05_externs
 from k06_verify import direct
 import k1_rocq
 import k1_slot
+import k12_verify
 from test_k11_rocq import CLOSED, OTHERS
 
 class Stage(unittest.TestCase):
     def setUp(self):
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(Path(__file__).resolve().parents[1])
+
+    def test_config_comes_first_with_its_original_command(self):
+        prior = k12_verify.step(None)
+        added = k1_rocq.add(prior, None)
+        files = added.driver.sources(b"", b"")
+        self.assertEqual(list(files), ["Config", *k1_rocq.THEOREMS, *prior.MODULES[1:]])
+        self.assertEqual(files["Config"], Path("proof/k03/Config.v").read_text())
+        self.assertEqual(added.MODULES.count("Config"), 1)
+        args = "Config", Path("cache"), Path("lean"), Path.cwd()
+        self.assertEqual(added.driver.command(*args), prior.driver.command(*args))
 
     def test_each_control_changes_one_place_and_stops_there(self):
         clean, order = k1_rocq.sources(None), list(k1_rocq.THEOREMS)
@@ -42,16 +53,34 @@ class Stage(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "missing fixed table"):
                 k1_rocq.rejection(control, name, source.replace(k1_rocq.TABLE, "Proof. auto. Qed."), 1, good)
 
-    def test_no_theorem_may_use_anything_unproved(self):
+    def test_window_controls_change_only_the_named_cases(self):
+        for control, first, second in [("default", [], [11, 12]), ("shadow", [1], [1, 2, 3]),
+                                       ("kept", [1], [10]), ("missing", [3], [19])]:
+            name, _, _, changed = k1_rocq.CONTROLS[control]
+            before, after = (table[2:-2].split("], [") for table in (k1_rocq.ANSWERS[name], changed))
+            for old, new, wanted in zip(before, after, (first, second), strict=True):
+                pairs = zip(old.split("; "), new.split("; "), strict=True)
+                self.assertEqual([i for i, (a, b) in enumerate(pairs, 1) if a != b], wanted)
+        stores = k1_rocq.ANSWERS["Stores"]
+        self.assertTrue(stores.endswith("Some ([(WriteOp, 2147557372, 8)], false))"))
+        self.assertEqual(k1_rocq.CONTROLS["straddle"][3], stores.removesuffix("false))") + "true))")
+
+    def test_only_the_two_store_theorems_use_model_functions(self):
         added = k1_rocq.add(OTHERS, None)
         files = k1_rocq.sources(None)
-        outputs = {name: CLOSED * len(k05_externs.reports(text)) for name, text in files.items()}
+        write = "Axioms:\nplat_term_write : unit\n"
+        reports = {"store_pieces": write, "store_answers": write + "match_reservation : unit\n"}
+        outputs = {name: "".join(reports.get(t, CLOSED) for t in k05_externs.reports(text))
+                   for name, text in files.items()}
         expected = added.dependencies([], None)
+        self.assertEqual({name for name in expected if expected[name]}, reports.keys())
         self.assertEqual(len(direct(outputs, files, expected, files)), len(expected))
-        for name in files:
-            used = outputs | {name: outputs[name].replace(CLOSED, "Axioms:\nplat_term_write : unit\n", 1)}
+        for name, output in outputs.items():
+            old, new = (reports["store_answers"], write) if name == "Stores" else (CLOSED, write)
             with self.assertRaisesRegex(ValueError, "missing assumptions"):
-                direct(used, files, expected, files)
+                direct(outputs | {name: output.replace(old, new, 1)}, files, expected, files)
+        broken = k1_rocq.add(OTHERS, "straddle")
+        self.assertFalse(reports.keys() & broken.dependencies([], "straddle").keys())
 
 
 if __name__ == "__main__":

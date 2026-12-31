@@ -23,7 +23,22 @@ THEOREMS = {
     "Decoder": "decoder_answers ones_block decode_region_exact config_bits decode_exact",
     "Slots": "match_total result_bind result_catch later_unused",
     "Readback": "readback_answers same_exact readback_exact decode_inverse written_decoded",
+    "Priority": "priority_answers covers_bytes described_match priority_exact",
+    "Windows": """window_answers adjacent_fit window_parts_exact authorised_window fixed_slots role_decision
+        window_exact window_bytes aligned_bytes""",
+    "Stores": """store_answers bus_registers bus_assoc bus_catch store_attributes store_not_device store_split
+        bus_ram store_pieces""",
 }
+# Only these theorems use functions that the model leaves undefined.
+EXTERNALS = {"store_pieces": {"plat_term_write"}, "store_answers": {"plat_term_write", "match_reservation"}}
+
+
+def decisions(cases):
+    """One group per row of the tables in docs/k1-window.md. Rocq prints each PMP answer as an option."""
+    answer = {"+": "Some true", "-": "Some false"}
+    return "[" + "; ".join(answer[case] for case in cases.replace(" ", "")) + "]"
+
+
 # The answers of the decoder that no control changes: its first five and its last ten.
 OPEN = ("Some (Opens {| extent_start := 2147483648; extent_size := 8 |} true false false); "
         "Some (Opens {| extent_start := 2147483648; extent_size := 4096 |} true true false); "
@@ -31,6 +46,14 @@ OPEN = ("Some (Opens {| extent_start := 2147483648; extent_size := 8 |} true fal
         "Some (Opens {| extent_start := 0; extent_size := 72057594037927936 |} true true false); "
         "Some (Opens {| extent_start := 2147483648; extent_size := 16 |} true true false)")
 REFUSED = "; ".join(["None"] * 10)
+PRIORITY = decisions("+- -+ +- -- + + - -+ +")
+# The four checked stores, two loads and address check. Only the raw write after them changes under straddle.
+CHECKED = ("[Some ([(WriteOp, 2147557368, 8)], None, true); Some ([(WriteOp, 2147557372, 4)], Some 2147557376, true); "
+           "Some ([(WriteOp, 2147557369, 1); (WriteOp, 2147557370, 1); (WriteOp, 2147557371, 1); "
+           "(WriteOp, 2147557372, 1); (WriteOp, 2147557373, 1); (WriteOp, 2147557374, 1); (WriteOp, 2147557375, 1)], "
+           "Some 2147557376, true); Some ([], Some 2147553276, true)], "
+           "[Some ([(ReadOp, 2147553276, 4); (ReadOp, 2147553280, 4)], None); "
+           "Some ([(ReadOp, 2147557372, 4)], Some 2147557376)], Some ([], 2147557376)")
 # Each file with a control has one table of cases with these fixed answers.
 ANSWERS = {
     "Address": "[Some 0; Some 2147483648; Some 72057594037927935; None; None; None]",
@@ -44,6 +67,9 @@ ANSWERS = {
                "Some (9007199254740991, [true; true; false]); None; None; None]",
     "Decoder": f"[{OPEN}; Some Inactive; Some Inactive; Some Inactive; None; None; {REFUSED}]",
     "Readback": "[true; true; true; true; false; false; false; false; false; false; false; false; false]",
+    "Priority": f"({PRIORITY}, {PRIORITY})",
+    "Windows": f"([true; true; true], {decisions('+- -++ +-- --- ++- +++ -+- --')})",
+    "Stores": f"({CHECKED}, Some ([(WriteOp, 2147557372, 8)], false))",
 }
 TABLE = "Proof. vm_compute. reflexivity. Qed."
 # The file of each control, its one change there and the answers that the changed check gives.
@@ -110,6 +136,18 @@ CONTROLS = {
                 "[true; true; true; true; true; false; false; false; false; false; false; false; false]"),
     "extra": ("Readback", "(seq 0 (Z.to_nat sys_pmp_count))", "(seq 0 (length asked))",
               "[true; true; true; true; false; true; true; true; false; false; false; false; false]"),
+    "default": ("Priority", "| [] => machine", "| [] => true",
+                f"({PRIORITY}, {decisions('+- -+ +- -- + + + ++ +')})"),
+    "shadow": ("Windows", "map (fun p => let c :=",
+               "(match r with RoleA => [(0x1b, 0x200043ff)%Z] | _ => [] end) ++\n  map (fun p => let c :=",
+               f"([false; true; true], {decisions('-+ +++ +-- --- ++- +++ -+- --')})"),
+    "kept": ("Windows", "config_for r p in",
+             "config_for (match p with StorePart => if same_role r RoleA then RoleS else r | _ => r end) p in",
+             f"([false; true; true], {decisions('+- -++ +-- -+- ++- +++ -+- --')})"),
+    "missing": ("Windows", "config_for r p in", "match p with GrantsPart => Z_to_bv 8 0 | _ => config_for r p end in",
+                f"([true; true; false], {decisions('+- -++ +-- --- ++- +++ --- --')})"),
+    "straddle": ("Stores", "within_part L r WriteOp a n", "within_part L r WriteOp a 1",
+                 f"({CHECKED}, Some ([(WriteOp, 2147557372, 8)], true))"),
 }
 
 
@@ -142,9 +180,19 @@ def rejection(control, name, source, code, output):
 
 
 def add(verifier, control):
-    """Put these files in front of the others. They import the definitions of K0.11, which have to come first."""
+    """Put these files after those of K0.11 and Config, which they import, and in front of all others."""
     own = sources(control)
     broken = CONTROLS[control][0] if control in CONTROLS else None
-    closed = [theorem for name in own if name != broken for theorem in THEOREMS[name].split()]
-    return k11_rocq.join(verifier, PROOF, own, ["-R", "../k11", "K11", "-R", ".", "K1"], closed,
+    needed = {theorem: EXTERNALS.get(theorem, set()) for name in own if name != broken
+              for theorem in THEOREMS[name].split()}
+    added = k11_rocq.join(verifier, PROOF, own, ["-R", "../k11", "K11", "-R", ".", "K1"], (),
                          {name: (change[0],) for name, change in CONTROLS.items()}, rejection)
+
+    def ordered(*linked):
+        # Stores imports Config. Move it here once, with the source and command of K0.5.
+        prior = verifier.driver.sources(*linked)
+        return {"Config": prior["Config"]} | own | prior
+
+    added.driver.sources = ordered
+    added.dependencies = lambda *args: verifier.dependencies(*args) | needed
+    return added
