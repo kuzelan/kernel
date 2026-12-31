@@ -36,7 +36,7 @@ class Sources(unittest.TestCase):
         loads, section = body.split("Section K05Externals.")
         self.assertIn("From Stdlib Require NArith ZArith List.", loads)
         self.assertNotRegex(section, r"\bRequire Import\b|#\[export\]|Print Assumptions")
-        self.assertIn("Import rv64d_types (Read_plain, Write_plain).", section)
+        self.assertIn("Import rv64d_types (Read_plain, Write_plain, Exception).", section)
         self.assertIn("#[local] Instance role_eq", section)
         self.assertIn("Lemma k1_result_bind ", section)
         self.assertIn("Definition k1_unlocked ", section)

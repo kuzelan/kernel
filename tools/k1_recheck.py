@@ -23,19 +23,15 @@ import k1_verify
 import k11_rocq
 import proofs
 
-UNIVERSAL = "9a99ab4dab2a8124757724136dc32e797d74d83fae25f26ef39cada5251e3f16"
-RESTATED = {}  # The digest of Universal<file>.v for the fixed file of K1.12.
+UNIVERSAL = "c5516eb11c46e9b95ee85300418ed4fb1ec1baf238a690b4a60029c0449f58e6"
+RESTATED = {"UniversalCommitObligations": "3de6a7e1454b7dae1fd24e86e8f9aeb7d1ed51449e027f8d4cdc31d21df3a500"}
 
 
 def check_names(sources, model, combined, compile_file):
     """The model and the other proofs are local. Ask Rocq about the libraries loaded before the Section."""
     own = [universal.rename(sources[key]) for key in universal.K1]
     other = [text for key, text in sources.items() if key not in universal.K1]
-    k1_verify.check_names(own, [*other, *model])
-    text = re.sub(r"\(\*.*?\*\)", "", "\n".join(own), flags=re.S)
-    names = {n for match in k1_verify.DECLARED.findall(text) for n in match if n}
-    names.update(n for cases in k1_verify.INDUCTIVE.findall(text) for n in re.findall(r"(?::=|\|)\s*(\w+)", cases))
-    names.update(k05_externs.reports(text))
+    names = k1_verify.check_names(own, [*other, *model])
     libraries = re.findall(r"^(?:From \w+ )?Require (?!Import (?:rv64d_types|riscv_extras)\.).*\n", combined, re.M)
     probe = "".join(libraries) + "".join(f"Locate {name}.\n" for name in sorted(names))
     output = compile_file("UniversalNames", probe)
@@ -44,9 +40,9 @@ def check_names(sources, model, combined, compile_file):
 
 
 def compare(direct, taken):
-    """Every function in a direct report has to be an argument of the finished theorem. As in K0, a tactic may add others.
+    """Each theorem has to take every function in its direct report. As in K0, a tactic may add others.
 
-    Returns how many theorems take exactly those of their direct report."""
+    Returns how many take exactly those of their direct report."""
     exact = 0
     for name, needed in direct.items():
         actual = set(taken[universal.rename(name)])
@@ -73,14 +69,13 @@ def audit(direct, externals, sources, output, compile_file):
         key = "Universal" + name
         text = universal.restate(name, sources[name], externals, taken)
         actual = sha(text.encode())
-        require(actual == RESTATED.get(key), f"changed generated source: {key} {actual}")
+        require(actual == RESTATED[key], f"changed generated source: {key} {actual}")
         obligations = k05_externs.reports(text)
         taken.update(exports(key, compile_file(key, text), obligations, externals, len(obligations)))
         proofs.extend(obligations)
     require(sorted(proofs) == sorted(map(universal.rename, direct)), "missing or duplicate proofs")
     exact = compare(direct, taken)
-    print(f"{len(taken) - len(direct)} definitions, {exact} theorems with the functions of their direct report, "
-          f"{len(direct) - exact} with more", flush=True)
+    print(f"{exact} with the functions of their direct report, {len(direct) - exact} with more", flush=True)
     return len(proofs)
 
 

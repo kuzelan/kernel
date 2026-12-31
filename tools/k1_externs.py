@@ -15,8 +15,9 @@ import k1_slot
 
 PRIOR = k12_verify.step(None)
 K1 = (*k1_rocq.THEOREMS, *k1_slot.THEOREMS)
-# The fixed file of K1.12 goes in k1_slot too. List it here with the definitions and theorems to rebind.
-FIXED = {}
+# The fixed file of K1.12, with the names in it that take functions as arguments.
+FIXED = {"CommitObligations": """try_step commit_after commit_stays commit_until commit_history contained_stays
+    contained_exception contained_denial contained_branch commit_switch commit_histories""".split()}
 # A later import can hide these under SailStdpp.Values and Corelib.ssr.ssreflect.
 RENAME = {"result_bind": "k1_result_bind", "unlocked": "k1_unlocked"}
 PACK = "@existT Type (fun T => T) _"  # Inference fails on switch_zero_packs.
@@ -37,7 +38,7 @@ def generate(model, sources):
     known = set(re.findall(r"^About (\w+)\.", prior["Universal"], re.M))
     known.update(key for text in new.values() for key in k05.reports(text))
     extra = [rename(key) for keys in FIXED.values() for key in keys if rename(key) not in known]
-    combined = k07.extend(prior["Universal"], new, included, new, extra, "Read_plain, Write_plain")
+    combined = k07.extend(prior["Universal"], new, included, new, extra, "Read_plain, Write_plain, Exception")
     return prior | {"Universal": k09.gather(combined, PACK)}
 
 
