@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Proof rules](proofs.md) · [Harness](harness.md) · [Reference tools](k03-tools.md)
 
-You can check the proofs of K0.1 to K0.12 and K1.1 to K1.9 on ARM64 macOS or x86-64 Linux.
+These instructions cover K0.1 to K0.12 and K1.1 to K1.10 on ARM64 macOS or x86-64 Linux.
 Everything comes from public sources. Use a clean checkout of this repository and run all commands from its root.
 
 ## Install these first
@@ -42,11 +42,11 @@ done
 
 Each trial has to print `Process exit 0`. The first one checks the Lean proofs of K0.1, K0.2 and K0.11.
 The loop checks what Lean proves about the linked programs of K0.5 to K0.7. The last trial checks the machine
-proofs of K0.5 to K0.12 and those of K1.1 to K1.9. With an empty store its log ends with two lines like these.
+proofs of K0.5 to K0.12 and those of K1.1 to K1.10. With an empty store its log ends with two lines like these.
 
 ```text
-0 loaded, 75 compiled: Shared Handoff Sample Facts Instances Config ...
-764 assumption reports as expected in 631 s, peak RSS 1275641856 bytes, storage 2074944 KiB
+0 loaded, 83 compiled: Shared Handoff Sample Facts Instances Config ...
+801 assumption reports as expected in 736 s, peak RSS 1342619648 bytes, storage 2077340 KiB
 ```
 
 `./dev trial` works in a temporary copy and prints the folder with the log. It keeps compiled proofs in `$tools/proofs`, so a second run with the same Python [loads them](harness.md#reuse-compiled-proofs).
@@ -73,5 +73,5 @@ Some checks remain on the maintainer’s machine: the comparison with QEMU in K0
 | Apple M3 Pro, macOS 27.0.1 | Python 3.12.8, Z3 4.13.0 | 21 min | 8 min |
 | AMD Ryzen 3 5300U, Ubuntu 26.04.1 | Python 3.14.4, Z3 4.8.12 | 34 min | 16 min |
 
-These runs were made before K1.1 to K1.9 were added. The linked files of K1.8 have been built and compared
-only on the Mac. The [K1.9 record](../evidence/K1.9.md#results) gives the run with an empty store.
+These runs predate K1. The [K1.10 run with an empty store](../evidence/K1.10.md#results) built and compared
+the linked files of K1.8 and K1.10 on the Mac. That check on Linux remains open.

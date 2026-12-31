@@ -28,8 +28,9 @@ Steps that share a specification share an entry.
 * **[K1.6 and K1.7](docs/k1-encoding.md)** compute the address value of an entry, read any register values as off, a region with rights or refused, and compare all 16 entries with what was asked for.
 * **[K1.8](docs/k1-slot.md)** is about the first linked routine of the kernel. It proves that, under its entry conditions, the routine programs one entry, reads it back and returns with the requested values in it. It also proves, under other conditions, that the hart stays in Machine mode after a failed comparison.
 * **[K1.9](docs/k1-window.md)** proves the priority and default rules for one PMP check in the pinned model, for any settings that the comparison of K1.7 accepts, and what it allows in User for each role's window. It also proves that, under the stated conditions, `checked_mem_write` issues only authorised writes, even before a fault.
+* **[K1.10](docs/k1-switch.md)** proves that, under its entry conditions, the linked routine clears all 16 PMP slots, installs the requested window, checks both configuration words and all eight requested addresses, and returns. With a layout that fits and the selected role's arguments, the User PMP checks of K1.9 then give exactly that role's permissions.
 
-K1.10 to K1.12 must install and switch the windows. K3.6 must account for the effects of whole User instructions.
+K1.11 and K1.12 must cover unexpected exceptions during a switch and prove the checked interface over whole switch histories. K3.6 must account for the effects of whole User instructions.
 
 ## Design and proof scope
 
