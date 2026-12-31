@@ -91,10 +91,10 @@ mkdir -p "$store"
 ./dev trial K1.12 proof -- python3 -I -B tools/k1_recheck.py "$cache" "$lean"
 ```
 
-[`tools/k1_recheck.py`](../tools/k1_recheck.py) puts the model, the machine proofs of K0.5 to K0.10 and K0.12, the shared definitions and all proofs of K1 into one file. It uses no store. `tools/k1_verify.py` runs it as its last phase, after the restoration.
+[`tools/k1_recheck.py`](../tools/k1_recheck.py) puts the model, the machine proofs of K0.5 to K0.10 and K0.12, the shared definitions and the proofs of K1 into one file. The files with fixed obligations stay out of it and are proved again on top. The tool uses no store. `tools/k1_verify.py` runs it as its last phase, after the restoration.
 
-* **Names and texts.** No name of K1 may stand in the other proofs, the model or the libraries that the file imports. Two names of K1 also stand in a library, so the generated file has others for them. The combined file and the files with the fixed obligations have pinned digests.
-* **Proofs.** The 83 functions that the model leaves undefined are variables of the one file. Rocq has to accept one term made of all its theorems, and for each type of function a value of that type, without an axiom. The fixed obligations are proved again in files of their own, for any functions of these types.
+* **Names and texts.** No name of K1 may stand in the other proofs, the model or the libraries that the file imports. Two names of K1 also stand in a library, so the generated file has others for them. This does not look at the names of the shared definitions. The combined file and the files with the fixed obligations have pinned digests.
+* **Proofs.** The 83 functions that the model leaves undefined are variables of the one file. Rocq has to accept one term made of all its theorems, and for each type of function a value of that type, without an axiom. The fixed obligations, seven files of K0 and the one of K1.12, are proved again in files of their own, for any functions of these types. The other steps of K1 have no such file.
 * **Functions.** Each theorem has to take every function in its direct report as an argument. It may take more, because a tactic can keep a variable that the proof does not need. The log says how many do. Neither list says which functions a run calls.
 
 ### Role packets
