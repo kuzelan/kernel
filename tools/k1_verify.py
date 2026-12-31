@@ -31,6 +31,7 @@ PINS = {
     "docs/k1-encoding.md": "a1c6ed9253487e1c6e47556f1e4b105a64388af08a56d74bf7baa3ef62a9ae36",
     "docs/k1-slot.md": "3ceda7d7d896c331a2946daf2b0e15290eca2e476c2c214ccea9f191be873133",
     "docs/k1-window.md": "599cf0fa6a8ceef5795d1bacef26f26bd18acb6cfaeab458d944f6d739a6f04b",
+    "docs/k1-switch.md": "2605e86439fbc2c94161d7cfd9c4d715d18c16fef7a2c2ed841042a5dd4fd6d1",
     "proof/k11/Shared.v": "f2f7e623a005b881dc92d4f4fcf2cfb66488f7219aa9561c17aad3197c02c486",
     "proof/k1/Address.v": "fbab71c5932a920b60899af63977f98f72fd24cdbf0bfae858a775e4402452c3",
     "proof/k1/Region.v": "432edb904307a2687290ff139f1f549f3fe2380a4080701eeb9a6ac68a00a3fb",
@@ -56,10 +57,18 @@ PINS = {
     "proof/k1/Priority.v": "6f171cd5b1b99c98721dcb2fa13d2b7f549da0a75ac779c8732ce8502ccf95e6",
     "proof/k1/Windows.v": "89ebaade5576d1805cf5764ec39576c3a96c52a4f58745a04f47468f2583e9be",
     "proof/k1/Stores.v": "f33c469289eb4e0d0e727fb2225e3e81b29b11c1c11588c0ef752ee9e81cb5c8",
+    "kernel/switch.s": "3916cdd1815363ec9ff6a795b074ccdbf8960c61090746a4d8b98ff1c042184d",
+    "proof/k1/SwitchCode.v": "ca357407d327dddede25a30e7de21ff95ebfd06d8ffcd4e7e97def28fdfa4303",
+    "proof/k1/PmpCalls.v": "56428b4d1453501255c366181416f233fbcf41cf43430837e8f61e76973e6b73",
+    "proof/k1/SwitchCheck.v": "dcfbbb946a6d42187eeddfee337248436fae79bd74e1e3e3ae44246a998bd36a",
+    "proof/k1/Switch.v": "7bf258b4c5fb81b47ec6d800925f8233c66317af7d9d4bd84233097e5720679a",
+    "proof/k1/SwitchRole.v": "939cb9ba1568d382723ed8a315786a4c50a4a294d5fd9a13e31cc764d9a6874f",
+    "proof/k1/SwitchRuns.v": "fb856d0459e0fceb505a5ad13f3513091e08cbd1b9404ee0f20d19a5ae7c3f40",
+    "proof/k1/SwitchPlaced.v": "7e67f0b7d6f354d809f407dfd13afece5bb4ecd8df2eef575aa1034398f57be4",
 }
 REQUIRED = {*(f"tools/test_k1_{name}.py" for name in ("image", "rocq", "slot", "verify")), *PINS}
 # Each phase is one trial, with its step and kind. A mutation has the name of its control.
-PHASES = {"proof": ("K1.9", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
+PHASES = {"proof": ("K1.10", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
           "wrap": ("K1.2", "mutation"), "touching": ("K1.3", "mutation"), "overlap": ("K1.3", "mutation"),
           "alias": ("K1.3", "mutation"), "shifted": ("K1.4", "mutation"), "uneven": ("K1.4", "mutation"),
           "small": ("K1.4", "mutation"), "oversized": ("K1.4", "mutation"), "strict": ("K1.4", "mutation"),
@@ -72,18 +81,23 @@ PHASES = {"proof": ("K1.9", "proof"), "unchecked": ("K1.1", "mutation"), "empty"
           "always": ("K1.8", "mutation"),
           "default": ("K1.9", "mutation"), "shadow": ("K1.9", "mutation"), "kept": ("K1.9", "mutation"),
           "missing": ("K1.9", "mutation"), "straddle": ("K1.9", "mutation"),
+          "retained": ("K1.10", "mutation"), "stale": ("K1.10", "mutation"), "upper": ("K1.10", "mutation"),
+          "bytesfirst": ("K1.10", "mutation"), "rejectfirst": ("K1.10", "mutation"),
           "match": ("K0.11", "mutation"), "width": ("K0.12", "mutation"), "vector": ("K0.12", "mutation"),
-          "restore": ("K1.9", "restore")}
+          "restore": ("K1.10", "restore")}
 # The files that a control changes and Rocq still accepts. The controls in k1_rocq have none.
-REACHED = {"match": ("Shared", "Handoff"), **k12_verify.REACHED, **dict.fromkeys(k1_slot.CONTROLS, (k1_slot.LINKED,))}
-NAMES, SLOT = list(k1_rocq.THEOREMS), list(k1_slot.THEOREMS)
-MODULES = {*k11_rocq.MODULES, *NAMES, *k12_verify.step(None).MODULES, *SLOT}
+REACHED = {"match": ("Shared", "Handoff"), **k12_verify.REACHED,
+           **dict.fromkeys(k1_slot.SLOT_CONTROLS, ("SlotFiles",)),
+           **dict.fromkeys(k1_slot.SWITCH_CONTROLS, ("SwitchFiles",))}
+NAMES, ROUTINES = list(k1_rocq.THEOREMS), list(k1_slot.THEOREMS)
+MODULES = {*k11_rocq.MODULES, *NAMES, *k12_verify.step(None).MODULES, *ROUTINES}
 # The files that a control breaks or leaves out. K1.8 imports K0.10, so K0.12's controls leave out both.
-ABSENT = {"match": ("Sample", "Facts", "Instances", *NAMES, *SLOT),
-          **{name: (broken, *k10_externs.MODULES, "Once", *SLOT)
+ABSENT = {"match": ("Sample", "Facts", "Instances", *NAMES, *ROUTINES),
+          **{name: (broken, *k10_externs.MODULES, "Once", *ROUTINES)
              for name, (broken, _) in k12_verify.driver.CONTROLS.items()},
-          **{name: (*NAMES[NAMES.index(broken):], *SLOT) for name, (broken, *_) in k1_rocq.CONTROLS.items()},
-          **dict.fromkeys(k1_slot.CONTROLS, ("Placed",))}
+          **{name: (*NAMES[NAMES.index(broken):], *ROUTINES) for name, (broken, *_) in k1_rocq.CONTROLS.items()},
+          **dict.fromkeys(k1_slot.SLOT_CONTROLS, ("Placed", *k1_slot.SWITCH_THEOREMS)),
+          **dict.fromkeys(k1_slot.SWITCH_CONTROLS, ("SwitchRuns", "SwitchPlaced"))}
 # The names that a file of K1 declares: definitions and theorems, the constructor of a record and its fields, and the
 # constructors of an inductive type.
 DECLARED = re.compile(r"^(?:Local )?(?:Theorem|Lemma|Definition|Fixpoint|Inductive|Record|Class|Ltac)\s+(\w+)|"
@@ -109,8 +123,8 @@ def preflight(cache, lean):
         require(inputs[name][0] == pin, "changed pinned input: " + name)
     k03_pins.verify(cache)  # the reference tools, and not those of docs/replay.md
     model = cache / k03_pins.CHECKED
-    check_names([Path(f"proof/k1/{name}.v").read_text() for name in (*NAMES, *SLOT) if name != k1_slot.LINKED]
-                + [k1_image.expected_rocq("normal").decode()],
+    check_names([Path(f"proof/k1/{name}.v").read_text() for name in (*NAMES, *ROUTINES) if name not in k1_slot.LINKED]
+                + [k1_image.expected_rocq("normal", image).decode() for image in k1_slot.IMAGES.values()],
                 [path.read_text() for path in (*Path("proof").glob("k[01]?/*.v"), *model.glob("*.v"))])
     return inputs
 

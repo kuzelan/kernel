@@ -20,28 +20,48 @@ class Verifier(unittest.TestCase):
         files = ["Priority", "Windows", "Stores"]
         self.assertEqual(k1_verify.NAMES[-4:], ["Readback", *files])
         self.assertTrue({"docs/k1-window.md", *(f"proof/k1/{name}.v" for name in files)} <= k1_verify.PINS.keys())
-        for kind in ("proof", "restore"):
-            self.assertEqual(k1_verify.PHASES[kind], ("K1.9", kind))
         for control, broken in [("default", "Priority"), ("shadow", "Windows"), ("kept", "Windows"),
                                 ("missing", "Windows"), ("straddle", "Stores")]:
             self.assertEqual(k1_verify.PHASES[control], ("K1.9", "mutation"))
             self.assertEqual(k1_verify.ABSENT[control], (*files[files.index(broken):], *k1_slot.THEOREMS))
             self.assertFalse(k1_verify.REACHED.get(control))
 
+    def test_switch_trials(self):
+        files = ("SwitchCode", "PmpCalls", "SwitchCheck", "Switch", "SwitchRole", "SwitchFiles",
+                 "SwitchRuns", "SwitchPlaced")
+        self.assertEqual(tuple(k1_slot.SWITCH_THEOREMS), files)
+        self.assertTrue(set(files) <= k1_verify.MODULES)
+        proofs = {f"proof/k1/{name}.v" for name in files if name != "SwitchFiles"}
+        self.assertTrue({"docs/k1-switch.md", "kernel/switch.s", *proofs} <= k1_verify.PINS.keys())
+        for kind in ("proof", "restore"):
+            self.assertEqual(k1_verify.PHASES[kind], ("K1.10", kind))
+        for name in ("retained", "stale", "upper", "bytesfirst", "rejectfirst"):
+            self.assertEqual(k1_verify.PHASES[name], ("K1.10", "mutation"))
+            self.assertEqual(k1_verify.REACHED[name], ("SwitchFiles",))
+            self.assertEqual(k1_verify.ABSENT[name], ("SwitchRuns", "SwitchPlaced"))
+        for name in k1_verify.ABSENT.keys() - k1_slot.SWITCH_CONTROLS.keys():
+            self.assertTrue(set(files) <= set(k1_verify.ABSENT[name]))
+
     def test_a_trial_may_differ_only_where_its_control_reaches(self):
         clean = dict.fromkeys(k1_verify.MODULES, "key object")
         broken = {name: found for name, found in clean.items() if name not in k1_verify.ABSENT["empty"]}
         changed = {name: found for name, found in clean.items() if name not in k1_verify.ABSENT["match"]}
         changed.update(Shared="new object", Handoff="new object")
-        lane = {name: found for name, found in clean.items() if name != "Placed"} | {"SlotFiles": "new object"}
-        k1_verify.compare({"proof": clean, "empty": broken, "match": changed, "lane": lane, "restore": clean})
+        lane = {name: found for name, found in clean.items() if name not in k1_verify.ABSENT["lane"]}
+        lane.update(SlotFiles="new object")
+        retained = {name: found for name, found in clean.items() if name not in ("SwitchRuns", "SwitchPlaced")}
+        retained.update(SwitchFiles="new object")
+        k1_verify.compare({"proof": clean, "empty": broken, "match": changed, "lane": lane,
+                           "retained": retained, "restore": clean})
         for name, found, message in [
                 ("empty", {**broken, "Address": "new object"}, "empty changed"),
                 ("empty", {**broken, "Region": "key object"}, "empty left out"),
                 ("empty", {"Address": "key object"}, "empty left out"),
                 ("match", {**changed, "Handoff": "key object"}, "match changed"),
                 ("lane", {**lane, "SlotFiles": "key object"}, "lane changed"),
-                ("lane", {**lane, "Placed": "key object"}, "lane left out")]:
+                ("lane", {**lane, "Placed": "key object"}, "lane left out"),
+                ("retained", {**retained, "SlotFiles": "new object"}, "retained changed"),
+                ("retained", {**retained, "SwitchPlaced": "key object"}, "retained left out")]:
             with self.assertRaisesRegex(ValueError, message):
                 k1_verify.compare({"proof": clean, name: found, "restore": clean})
         for found in (broken, {**clean, "Region": "key other"}):

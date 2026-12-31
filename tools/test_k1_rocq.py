@@ -31,7 +31,7 @@ class Stage(unittest.TestCase):
     def test_each_control_changes_one_place_and_stops_there(self):
         clean, order = k1_rocq.sources(None), list(k1_rocq.THEOREMS)
         self.assertEqual({path.stem for path in Path("proof/k1").glob("*.v")},
-                         {*order, *k1_slot.THEOREMS} - {k1_slot.LINKED})
+                         {*order, *k1_slot.THEOREMS} - set(k1_slot.LINKED))
         self.assertEqual(k1_rocq.sources("match"), {})
         for control, (broken, *_) in k1_rocq.CONTROLS.items():
             changed = k1_rocq.sources(control)
