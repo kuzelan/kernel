@@ -8,21 +8,21 @@ Kuzelan's [other research](https://github.com/kuzelan/kuzelan) builds on the seL
 
 ## What has been proved
 
-**There is no running kernel, verified kernel image or accepted M5 result yet.** So far there are definitions, proofs and two small kernel routines. Neither has a caller yet. The maintainer has accepted each step below for the claim in its record.
+**There is no running kernel, verified kernel image or accepted M5 result yet.** So far there are definitions, proofs and three small kernel routines. The third contains the second. Nothing else calls them yet. The maintainer has accepted each step below for the claim in its record.
 
 ### Coverage
 
 <!-- coverage: printed by ./dev coverage -->
 | Measure | Covered |
 | --- | --- |
-| Roadmap steps accepted | 22 of 90 |
+| Roadmap steps accepted | 24 of 90 |
 | Enabled instructions proved for any operands | 7 of 61, the loads |
-| Kernel code covered by a theorem | 46 of 46 linked instructions |
+| Kernel code covered by a theorem | 68 of 68 linked instructions |
 | Checks on the target machine | 0 of 16 |
 | M5 criteria | 0 of 5 |
 <!-- end of coverage -->
 
-The [kernel code](kernel/README.md) consists of the routines of K1.8 and K1.10. The table counts what the merged records and proofs cover. It cannot tell whether a theorem says the right thing. K0.12 also sorts every 32-bit word into loads, other enabled instructions and illegal encodings, but only the loads have a proof of what they do, under one fixed protection window.
+The [kernel code](kernel/README.md) consists of the routines of K1.8, K1.10 and K1.11. The last one contains the 33 instructions of K1.10, which count once. The table counts what the merged records and proofs cover. It cannot tell whether a theorem says the right thing. K0.12 also sorts every 32-bit word into loads, other enabled instructions and illegal encodings, but only the loads have a proof of what they do, under one fixed protection window.
 
 ### Groundwork (K0)
 
@@ -41,7 +41,7 @@ The [kernel code](kernel/README.md) consists of the routines of K1.8 and K1.10. 
 
 ### Memory protection (K1)
 
-Physical memory protection (PMP) is the processor check that limits which addresses User code may use. K1.4 to K1.10 are proved against the pinned Sail model. K1.8 and K1.10 cover kernel code.
+Physical memory protection (PMP) is the processor check that limits which addresses User code may use. K1.4 to K1.12 are proved against the pinned Sail model. K1.8, K1.10 and K1.11 cover kernel code. With K1.12 this stage is finished.
 
 * **[K1.1](evidence/K1.1.md)** defines checked physical addresses and proves that the check accepts exactly what it should.
 * **[K1.2](evidence/K1.2.md)** does the same for regions.
@@ -53,6 +53,10 @@ Physical memory protection (PMP) is the processor check that limits which addres
 * **[K1.8](evidence/K1.8.md)** is about the first linked routine of the kernel. It programs one PMP entry and reads it back. From every state that meets its entry conditions it returns, the entry holds what was asked for, and the other entries are unchanged. If a value that it reads back differs, the hardware thread goes to the last instruction and stays there in Machine mode, as long as interrupts are masked and it can fetch the instructions on this way.
 * **[K1.9](evidence/K1.9.md)** proves what PMP allows for a whole window of A, B or S. In any layout that fits, a single User PMP check for a data load, data store or fetch of 1 to 4096 bytes passes exactly when one part covers the range and the role has the right there. Under the [store premises](evidence/K1.9.md#claim-proposed-for-acceptance), the model's `checked_mem_write` issues only writes within a part the role may write, even before a fault.
 * **[K1.10](evidence/K1.10.md)** proves that, under its entry conditions, the linked routine clears all 16 PMP slots before writing any address, installs and checks the requested window, then returns. For a layout that fits and the exact arguments for A, B or S, the User PMP checks of K1.9 then give that role's permissions, whatever unlocked window was there before.
+* **[K1.11](evidence/K1.11.md)** puts a wrapper around that routine. Under its entry conditions, the number of A, B or S leads to a return with that role's window installed and checked. The first instruction clears the marker in `mscratch`. The number of the role goes into it after all checks, just before the return. Any other number ends in a loop, with the PMP registers unchanged. Once the first four instructions have run and until the return, a Machine exception between two instructions also ends in the loop. Before that the caller's trap vector is still in place.
+* **[K1.12](evidence/K1.12.md)** proves this for every finite history of switches in one fixed layout that fits, from any PMP settings without a lock. Every committed window is that of the requested role. A wrong number, or an exception that ends in the loop, also ends the history. As long as the memory stays the same, every later call of the model's `try_step` then starts and ends in Machine mode, so no User instruction runs. Between two switches the caller has to leave the PMP registers alone and meet the entry conditions again.
+
+K1 says what each single PMP check allows and that a switch installs the right window or stops. It does not cover whole User instructions, the kernel's own trap handler, saving and restoring registers, boot, a reset or real hardware. Which code encodes the addresses that the switch loads is also still open.
 
 ### The first steps in more detail
 
