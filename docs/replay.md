@@ -46,7 +46,7 @@ proofs of K0.5 to K0.12 and those of K1.1 to K1.10. With an empty store its log 
 
 ```text
 0 loaded, 83 compiled: Shared Handoff Sample Facts Instances Config ...
-801 assumption reports as expected in 740 s, peak RSS 1342832640 bytes, storage 2077340 KiB
+801 assumption reports as expected in 736 s, peak RSS 1342619648 bytes, storage 2077340 KiB
 ```
 
 `./dev trial` works in a temporary copy and prints the folder with the log. It keeps compiled proofs in `$tools/proofs`, so a second run with the same Python [loads them](harness.md#reuse-compiled-proofs).
