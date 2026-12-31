@@ -37,5 +37,5 @@ switch_window:
     csrrs t2, pmpaddr7, zero
     bne t2, a7, fail
     jalr zero, 0(ra)
-fail:                           # stay here, in Machine mode with interrupts masked
+fail:                           # stay here, in Machine mode with interrupts masked, if this word can be fetched
     jal zero, fail

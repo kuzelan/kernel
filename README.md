@@ -8,21 +8,21 @@ Kuzelan's [other research](https://github.com/kuzelan/kuzelan) builds on the seL
 
 ## What has been proved
 
-**There is no running kernel, verified kernel image or accepted M5 result yet.** So far there are definitions, proofs and one small kernel routine that nothing calls yet. The maintainer has accepted each step below for the claim in its record.
+**There is no running kernel, verified kernel image or accepted M5 result yet.** So far there are definitions, proofs and two small kernel routines. Neither has a caller yet. The maintainer has accepted each step below for the claim in its record.
 
 ### Coverage
 
 <!-- coverage: printed by ./dev coverage -->
 | Measure | Covered |
 | --- | --- |
-| Roadmap steps accepted | 21 of 90 |
+| Roadmap steps accepted | 22 of 90 |
 | Enabled instructions proved for any operands | 7 of 61, the loads |
-| Kernel code covered by a theorem | 13 of 13 linked instructions |
+| Kernel code covered by a theorem | 46 of 46 linked instructions |
 | Checks on the target machine | 0 of 16 |
 | M5 criteria | 0 of 5 |
 <!-- end of coverage -->
 
-The only kernel code so far is the routine of K1.8. The table counts what the merged records and proofs cover. It cannot tell whether a theorem says the right thing. K0.12 also sorts every 32-bit word into loads, other enabled instructions and illegal encodings, but only the loads have a proof of what they do, under one fixed protection window.
+The [kernel code](kernel/README.md) consists of the routines of K1.8 and K1.10. The table counts what the merged records and proofs cover. It cannot tell whether a theorem says the right thing. K0.12 also sorts every 32-bit word into loads, other enabled instructions and illegal encodings, but only the loads have a proof of what they do, under one fixed protection window.
 
 ### Groundwork (K0)
 
@@ -41,7 +41,7 @@ The only kernel code so far is the routine of K1.8. The table counts what the me
 
 ### Memory protection (K1)
 
-Physical memory protection (PMP) is the processor check that limits which addresses User code may use. K1.4 to K1.9 are proved against the pinned Sail model. Only K1.8 covers kernel code.
+Physical memory protection (PMP) is the processor check that limits which addresses User code may use. K1.4 to K1.10 are proved against the pinned Sail model. K1.8 and K1.10 cover kernel code.
 
 * **[K1.1](evidence/K1.1.md)** defines checked physical addresses and proves that the check accepts exactly what it should.
 * **[K1.2](evidence/K1.2.md)** does the same for regions.
@@ -52,6 +52,7 @@ Physical memory protection (PMP) is the processor check that limits which addres
 * **[K1.7](evidence/K1.7.md)** reads any register values of an entry as off, as a region with rights, or as refused, and accepts the values of all 16 entries exactly if they are the settings that were asked for.
 * **[K1.8](evidence/K1.8.md)** is about the first linked routine of the kernel. It programs one PMP entry and reads it back. From every state that meets its entry conditions it returns, the entry holds what was asked for, and the other entries are unchanged. If a value that it reads back differs, the hardware thread goes to the last instruction and stays there in Machine mode, as long as interrupts are masked and it can fetch the instructions on this way.
 * **[K1.9](evidence/K1.9.md)** proves what PMP allows for a whole window of A, B or S. In any layout that fits, a single User PMP check for a data load, data store or fetch of 1 to 4096 bytes passes exactly when one part covers the range and the role has the right there. Under the [store premises](evidence/K1.9.md#claim-proposed-for-acceptance), the model's `checked_mem_write` issues only writes within a part the role may write, even before a fault.
+* **[K1.10](evidence/K1.10.md)** proves that, under its entry conditions, the linked routine clears all 16 PMP slots before writing any address, installs and checks the requested window, then returns. For a layout that fits and the exact arguments for A, B or S, the User PMP checks of K1.9 then give that role's permissions, whatever unlocked window was there before.
 
 ### The first steps in more detail
 

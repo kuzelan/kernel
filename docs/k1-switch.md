@@ -217,7 +217,7 @@ Change only the indicated assembly in a disposable copy. Offsets refer to the or
 | `bytesfirst` | Move the write at 40 just before the write at 8 | 3 gives `00000000 00005000 00005300 00005310 00005311`. 4 gives `53000000 00000000 03500000 00530000`. 5 gives `00005311 00000000 50000000 53000000` |
 | `rejectfirst` | At 48 use `beq t2, t2, fail` | 1 to 5 and 10 give 128 |
 
-**`retained` is the row's control.** In 1 the probes at the store and S's three other parts give the same answers at return as at entry. In the original routine both writes to `pmpcfg0` cover all eight bytes. Skipping the clear and setting bits keeps all four parts. Isolating the store by this method needs a mask. With the original comparison it stops at 128. In 2 only the missing interval with all slots off shows the change.
+**`retained` is the row's control.** In 1 the probes at the store and S's three other parts give the same answers at return as at entry. In the original routine both writes to `pmpcfg0` cover all eight bytes. Skipping the clear and setting bits keeps all four parts. Isolating the store by this method needs a mask. With the original comparison it would stop at 128, by `switch_check`. In 2 only the missing interval with all slots off shows the change.
 
 In run 4 with `stale`, the User PMP write probe at return passes at A's data and fails at B's. With `bytesfirst` the User PMP write probe at A's data passes for a while. No instruction of B runs there. The final PC, match and last view are the same as in the original run.
 
@@ -234,4 +234,4 @@ In run 4 with `stale`, the User PMP write probe at return passes at A's data and
 
 ## What stays open
 
-Outside the entry conditions no theorem covers the first eleven calls. K1.12 must settle which code encodes the arguments and whether to keep `slot.s`. The packed word depends only on the role. Switch histories, boot and release (K2.6 to K2.9), matching the restored frame and entering User (K3.4 and K3.5) and whole User instructions (K3.6) stay open. K4.5 must cost the 33 instructions by path, with 32 calls on success and a loop on failure. No hardware result or [target check](k02-profile.md#target-qualification-checklist) is claimed.
+No theorem covers the first eleven calls from a state with a lock in slots 0 to 15, or with arguments that are not legal or that a write does not keep. K1.12 must settle which code encodes the arguments and whether to keep `slot.s`. The packed word depends only on the role. Switch histories, boot and release (K2.6 to K2.9), matching the restored frame and entering User (K3.4 and K3.5) and whole User instructions (K3.6) stay open. K4.5 must cost the 33 instructions by path, with 32 calls on success and a loop on failure. No hardware result or [target check](k02-profile.md#target-qualification-checklist) is claimed.

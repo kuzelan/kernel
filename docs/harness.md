@@ -63,8 +63,9 @@ A checkpoint is one to three steps that are verified, reviewed and merged togeth
 
 [`tools/proofs.py`](../tools/proofs.py) checks the machine proofs of K0.5 to K0.12, the
 [shared definitions](k11-rocq.md) in front of them and the proofs of stage K1 ([regions](k1-regions.md),
-[entries](k1-entries.md), [register values](k1-encoding.md), [the routine for one slot](k1-slot.md) and
-[whole windows](k1-window.md)), and keeps each compiled proof in a store. It loads a proof when its source,
+[entries](k1-entries.md), [register values](k1-encoding.md), [the routine for one slot](k1-slot.md),
+[whole windows](k1-window.md) and [the routine that installs a window](k1-switch.md)).
+It keeps each compiled proof in a store. It loads a proof when its source,
 its imports, the model, the flags and the tools all have the digests they had when it was compiled. Otherwise
 it compiles it. A step that adds machine proofs adds them to this command.
 
@@ -80,7 +81,7 @@ mkdir -p "$store"
 * **Every run** links the images again, prints the output of every proof and audits its assumption report and examples, also for loaded proofs. It refuses a proof file with a word such as `Axiom` or `Admitted`, because the audit compares only the names of assumptions. The last two lines say how many proofs were loaded and which were compiled. Give them in the PR for each trial.
 * **A control** compiles only what its change reaches. Compare the names with those you expect. Its restoration has to print the same `proof` lines, with the key and object of each proof, as the clean run before it. Success alone is not enough, because the store may hold several good versions.
 * **Keep two stores.** Use `draft` during development. Only the independent full run uses `accepted`, so it compiles everything that no earlier full run has compiled. Start one run at a time on a store. A second one may stop with an error.
-* **`--fresh`** compiles every proof and requires the stored results again. Use it at the end of a stage.
+* **`--fresh`** compiles every proof and requires the stored results again. Use it at the end of a stage and when [shared proof tools change](#checkpoints).
 * **This is one part of the full run.** The checkpoint's verifier adds the pins of accepted files, the audit of each trial record, the comparisons between trials and with earlier runs, the Lean proofs, any comparison with QEMU, the other controls and `./dev check`. See [`tools/k12_verify.py`](../tools/k12_verify.py), which also has the universal recheck, and [`tools/k1_verify.py`](../tools/k1_verify.py) for stage K1, which adds only the pins, the comparison of names, the audit of each record, the comparison between its trials and `./dev check`.
 
 ### Role packets
