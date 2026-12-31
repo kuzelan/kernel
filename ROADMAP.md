@@ -1,13 +1,35 @@
 # Kuzelan Kernel · Roadmap to M5
 
-**90 planned increments across eight stages.** The maintainer has accepted [K0.1](evidence/K0.1.md) for the finite user-mode memory model, [K0.2](evidence/K0.2.md) for the candidate machine specification and abstract handoff model, and [K0.3](evidence/K0.3.md) for one linked ADDI at `0x80000000` in the pinned, translated and repaired Sail model under its stated premises.
+**90 planned increments across eight stages.** The maintainer has accepted each step listed below for the claim in its record. All 16 [QEMU qualification groups](docs/k02-profile.md#target-qualification-checklist), actual loading, machine entry, boot, processor enforcement and all five [M5 criteria](docs/research.md#m5-acceptance-requirements) remain open. The [README](README.md#coverage) counts what is covered.
 
-The maintainer also accepted [K0.4](evidence/K0.4.md#maintainer-decision) for host-side extraction under load profile v1. The proof covers the declared entry point, segment bytes, zero-fill and permission flags. The maintainer accepted [K0.5](evidence/K0.5.md#maintainer-decision) for a linked MRET and the first User instruction under the stated conditions in one Sail model fixture. [K0.6](evidence/K0.6.md) covers the trap from a linked User ECALL to the first Machine handler instruction in that fixture. [K0.7](evidence/K0.7.md) covers the complete call and return at every allowed base, with linked files at two of them. [K0.8](evidence/K0.8.md) proves a decoder for that call and compares the two files with QEMU. It proposes one change to the pinned launch. [K0.9](evidence/K0.9.md) covers one protection window that linked code installs, for every allowed base, and a User load that it denies. [K0.10](evidence/K0.10.md) covers one timer interrupt at every instruction boundary of the call and return, for every allowed base and under a declared step-to-tick rule of the simulator. [K0.11](evidence/K0.11.md) defines acceptance, entry, structure, budgets and existence for every later step and proves that no shared premise requires a grant to match its request. The definitions are now [in Rocq](docs/k11-rocq.md), next to the machine proofs. [K0.12](evidence/K0.12.md) proves a total partition of the pinned decoder and, for every load with symbolic operands, one-step confinement and equal observations in two related states. It proposes to proceed with the instruction proof route. [K1.1 to K1.3](docs/k1-regions.md) give exact checks for physical addresses, regions and disjointness, for the PMP encoder and the layout checker to use. [K1.4 and K1.5](docs/k1-entries.md) do the same for the regions and the rights that one PMP entry can express. [K1.6 and K1.7](docs/k1-encoding.md) compute the address value of an entry, read any register values as off, a region with rights or refused, and compare all 16 entries with what was asked for. [K1.8](docs/k1-slot.md) is about the first linked routine of the kernel. It proves that, under its entry conditions, the routine programs one entry, reads it back and returns with the requested values in it. It also proves, under other conditions, that the hart stays in Machine mode after a failed comparison. All 16 [QEMU qualification groups](docs/k02-profile.md#target-qualification-checklist), actual loading, machine entry, boot, processor enforcement and all five [M5 criteria](docs/research.md#m5-acceptance-requirements) remain open.
+## Accepted so far
 
-[K1.9](docs/k1-window.md) proves the priority and default rules for one PMP check in the pinned model, for any
-settings that the comparison of K1.7 accepts, and what it allows in User for each role's window. It also proves
-that, under the stated conditions, `checked_mem_write` issues only authorised writes, even before a fault. K1.10 to K1.12 must install and switch the windows. K3.6 must account
-for the effects of whole User instructions.
+### Groundwork (K0)
+
+* **[K0.1](evidence/K0.1.md)** covers the finite user-mode memory model.
+* **[K0.2](evidence/K0.2.md)** covers the candidate machine specification and abstract handoff model.
+* **[K0.3](evidence/K0.3.md)** covers one linked ADDI at `0x80000000` in the pinned, translated and repaired Sail model under its stated premises.
+* **[K0.4](evidence/K0.4.md#maintainer-decision)** covers host-side extraction under load profile v1. The proof covers the declared entry point, segment bytes, zero-fill and permission flags.
+* **[K0.5](evidence/K0.5.md#maintainer-decision)** covers a linked MRET and the first User instruction under the stated conditions in one Sail model fixture.
+* **[K0.6](evidence/K0.6.md)** covers the trap from a linked User ECALL to the first Machine handler instruction in that fixture.
+* **[K0.7](evidence/K0.7.md)** covers the complete call and return at every allowed base, with linked files at two of them.
+* **[K0.8](evidence/K0.8.md)** proves a decoder for that call and compares the two files with QEMU. It proposes one change to the pinned launch.
+* **[K0.9](evidence/K0.9.md)** covers one protection window that linked code installs, for every allowed base, and a User load that it denies.
+* **[K0.10](evidence/K0.10.md)** covers one timer interrupt arriving at any instruction boundary of the call and return, for every allowed base and under a declared step-to-tick rule of the simulator.
+* **[K0.11](evidence/K0.11.md)** defines acceptance, entry, structure, budgets and existence for every later step and proves that no shared premise requires a grant to match its request. The definitions are now [in Rocq](docs/k11-rocq.md), next to the machine proofs.
+* **[K0.12](evidence/K0.12.md)** proves a total partition of the pinned decoder and, for every load with symbolic operands, one-step confinement and equal observations in two related states. It proposes to proceed with the instruction proof route.
+
+### Memory protection (K1)
+
+Steps that share a specification share an entry.
+
+* **[K1.1 to K1.3](docs/k1-regions.md)** give exact checks for physical addresses, regions and disjointness, for the PMP encoder and the layout checker to use.
+* **[K1.4 and K1.5](docs/k1-entries.md)** do the same for the regions and the rights that one PMP entry can express.
+* **[K1.6 and K1.7](docs/k1-encoding.md)** compute the address value of an entry, read any register values as off, a region with rights or refused, and compare all 16 entries with what was asked for.
+* **[K1.8](docs/k1-slot.md)** is about the first linked routine of the kernel. It proves that, under its entry conditions, the routine programs one entry, reads it back and returns with the requested values in it. It also proves, under other conditions, that the hart stays in Machine mode after a failed comparison.
+* **[K1.9](docs/k1-window.md)** proves the priority and default rules for one PMP check in the pinned model, for any settings that the comparison of K1.7 accepts, and what it allows in User for each role's window. It also proves that, under the stated conditions, `checked_mem_write` issues only authorised writes, even before a fault.
+
+K1.10 to K1.12 must install and switch the windows. K3.6 must account for the effects of whole User instructions.
 
 ## Design and proof scope
 
