@@ -59,7 +59,7 @@ PINS = {
     "proof/k1/Stores.v": "f33c469289eb4e0d0e727fb2225e3e81b29b11c1c11588c0ef752ee9e81cb5c8",
     "kernel/switch.s": "87ee0dcbf7edc81abd3c1680e1d1cbcba2e62997597f083b82776ab0487db220",
     "proof/k1/SwitchCode.v": "ca357407d327dddede25a30e7de21ff95ebfd06d8ffcd4e7e97def28fdfa4303",
-    "proof/k1/PmpCalls.v": "56428b4d1453501255c366181416f233fbcf41cf43430837e8f61e76973e6b73",
+    "proof/k1/PmpCalls.v": "f40743c757af898072c97c3bd72e9fe21c5e035f6cfc3abf64d6d3d01526eb6c",
     "proof/k1/SwitchCheck.v": "dcfbbb946a6d42187eeddfee337248436fae79bd74e1e3e3ae44246a998bd36a",
     "proof/k1/Switch.v": "7bf258b4c5fb81b47ec6d800925f8233c66317af7d9d4bd84233097e5720679a",
     "proof/k1/SwitchRole.v": "939cb9ba1568d382723ed8a315786a4c50a4a294d5fd9a13e31cc764d9a6874f",

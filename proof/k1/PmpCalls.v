@@ -23,7 +23,7 @@ Proof.
   all: try reflexivity. replace (held s (Z.of_nat 0)) with (zeros' 64) by (apply bv_eq; reflexivity). reflexivity.
 Qed.
 
-(* CSRRW with a zero destination does not read the old value. *)
+(* With a zero destination the model runs CSRRW as CSRWrite. *)
 Lemma pmp_write_csr mem s csr r v ws : 0 <= r < 32 -> held s r = v ->
   (exists n, Serves mem s (doCSR csr v (xreg 0) CSRRW CSRWrite) (Retire_Success tt) ws [] n) ->
   exists n, Serves mem s (execute (CSRReg (csr, xreg r, xreg 0, CSRRW))) (Retire_Success tt) ws [] n.
