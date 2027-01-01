@@ -1,6 +1,6 @@
 """The comparisons of the K1 verifier, with made-up trials. No proof is checked in these tests."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -16,6 +16,14 @@ import k1_verify
 
 
 class Verifier(unittest.TestCase):
+    def test_full_run_stops_before_preflight(self):
+        with patch.object(sys, "argv", ["k1_verify.py", "cache", "lean", "store"]), \
+                patch.object(k1_verify, "preflight") as prepare, redirect_stderr(io.StringIO()) as error:
+            with self.assertRaises(SystemExit):
+                k1_verify.main(k1_verify)
+        prepare.assert_not_called()
+        self.assertIn("tools/k2_verify.py", error.getvalue())
+
     def test_every_control_has_a_phase(self):
         mutations = {name for name, (_, kind) in k1_verify.PHASES.items() if kind == "mutation"}
         self.assertEqual(mutations, {"match", *k1_verify.k12_verify.driver.CONTROLS, *k1_rocq.CONTROLS,

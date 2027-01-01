@@ -29,6 +29,7 @@ import k1_rocq
 import k1_slot
 import k11_rocq
 import k12_verify
+import k2_rocq
 
 STUCK = 2 * 60 * 60  # seconds for one file
 # The assumption reports are compared by name, so an axiom with the name of a model function would pass.
@@ -160,12 +161,20 @@ def replay(verifier, cache, lean, store, control, trial, fresh):
     return int(control is not None)
 
 
+def step(control):
+    prior = k12_verify.step(control if control in k12_verify.driver.CONTROLS else None)
+    verifier = k1_slot.add(prior, control)
+    verifier = k2_rocq.add(verifier, control)
+    return k11_rocq.add(k1_rocq.add(verifier, control), control)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("cache", "lean", "store"):
         parser.add_argument(name, type=Path)
-    parser.add_argument("--control", choices=("match", *k12_verify.driver.CONTROLS, *k1_rocq.CONTROLS, *k1_slot.CONTROLS),
-                        help="apply the control of K0.11, one of K0.12's or one of stage K1")
+    parser.add_argument("--control", choices=("match", *k12_verify.driver.CONTROLS, *k1_rocq.CONTROLS,
+                                              *k1_slot.CONTROLS, *k2_rocq.CONTROLS),
+                        help="apply a control of K0.11, K0.12, K1 or K2")
     parser.add_argument("--fresh", action="store_true", help="compile every proof and compare it with the store")
     args = parser.parse_args()
     paths = args.cache, args.lean, args.store
@@ -177,10 +186,7 @@ def main():
     k03.BUILD.mkdir()
     trial = k03.Trial(args.cache)
     trial.roots.append(args.store.resolve())
-    prior = k12_verify.step(args.control if args.control in k12_verify.driver.CONTROLS else None)
-    verifier = k1_slot.add(prior, args.control)
-    verifier = k11_rocq.add(k1_rocq.add(verifier, args.control), args.control)
-    return replay(verifier, *paths, args.control, trial, args.fresh)
+    return replay(step(args.control), *paths, args.control, trial, args.fresh)
 
 
 if __name__ == "__main__":
