@@ -141,6 +141,7 @@ Definition Affordable (c : Costs) (b : Slots) : Prop :=
 | --- | --- |
 | `manifest_parsed` | `parse_manifest l = Some m <-> Fitting m /\ l = outline_bytes m`, for every byte string `l` and outline `m` |
 | `least_parsed` | The parser reads the 56 words of the least example, as the table above has them, as the outline of that example, written out field by field. This is in `Parser.v` and uses nothing of the encoder |
+| `numbered_parsed` | Take the 448 bytes with the right words 0 to 13, with 0, 1, 2 or 3 in word 45, and with its own number in each other word from 14 on. The parser returns every number in the field that the table names, and `SlotA`, `ServeA`, `SlotB` or `ServeB` as the first slot. The examples alone do not show this. Some fields are equal in both, such as the slot lengths of A and B and the sizes of `StorePart` and `GrantsPart`, and none starts with `ServeA` or `SlotB`. If the encoder and the parser both exchanged such a pair, no other theorem would fail. With `manifest_parsed` this one settles it for both |
 | `candidate_parsed` | `parse_manifest (write_manifest C) = Some m <-> Shape C /\ Fitting (outline_of C) /\ m = outline_of C`, for **every** candidate `C` and outline `m` |
 | `supported_parsed` | If `profile_revision T < 2^64` and `Supported T d`, the parser accepts the manifest of `manifest_for T d` and returns its outline |
 | `one_candidate` | One image belongs to one candidate, as below |
