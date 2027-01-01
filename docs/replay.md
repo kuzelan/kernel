@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Proof rules](proofs.md) · [Harness](harness.md) · [Reference tools](k03-tools.md)
 
-These instructions cover K0.1 to K0.12 and K1.1 to K1.12 on ARM64 macOS or x86-64 Linux.
+These instructions cover K0.1 to K0.12, K1.1 to K1.12 and K2.1 to K2.2 on ARM64 macOS or x86-64 Linux.
 Everything comes from public sources. Use a clean checkout of this repository and run all commands from its root.
 
 ## Install these first
@@ -37,12 +37,13 @@ mkdir "$tools/proofs"
 for n in 5 6 7; do
   ./dev trial K0.$n replay -- sh -c "mkdir -p build/k0$n && python3 -I -B tools/k0${n}_image.py '$lean' '$zig'"
 done
-./dev trial K0.12 replay -- python3 -I -B tools/proofs.py "$tools/cache" "$lean" "$tools/proofs"
+./dev trial K2.2 replay -- python3 -I -B tools/proofs.py "$tools/cache" "$lean" "$tools/proofs"
 ```
 
 Each trial has to print `Process exit 0`. The first one checks the Lean proofs of K0.1, K0.2 and K0.11.
-The loop checks what Lean proves about the linked programs of K0.5 to K0.7. The last trial checks the machine
-proofs of K0.5 to K0.12 and those of K1.1 to K1.12. With an empty store its log ends with two lines like these.
+The loop checks what Lean proves about the linked programs of K0.5 to K0.7. The last trial checks the Rocq
+proofs of K0.5 to K0.12, K1 and the [manifest encoder and parser](k2-manifest.md) of K2. The example
+below is from the [empty store run at K1.12](../evidence/K1.12.md#results), before the K2 files were added.
 
 ```text
 0 loaded, 98 compiled: Shared Handoff Sample Facts Instances Config ...
@@ -64,7 +65,13 @@ Then see a wrong claim fail. This control removes the instruction LD from the ta
 * **What you build has digests of its own,** because it contains paths and differs between systems. The setup records those of Rocq, its libraries and the compiled model in `cache/built.json`. Later runs stop if one of them no longer matches. The other built programs, such as Sail, only help to produce these files and the fixed text of the model.
 * **You still trust** the tools, their sources, your compiler and your machine. A replay shows nothing about real processors.
 
-Some checks remain on the maintainer’s machine: the comparison with QEMU in K0.8, which is no proof, the [recheck of all machine proofs in one file](harness.md#recheck-in-one-file), the controls of K0.1, K0.2 and K0.5 to K0.10, and the verifiers that audit whole runs. A replay elsewhere confirms a result, but a [checkpoint](harness.md#checkpoints) still needs its run with the reference tools.
+The comparison with QEMU in K0.8 is a test on the maintainer’s machine. The [recheck in one file](harness.md#recheck-in-one-file), the controls of K0.1, K0.2 and K0.5 to K0.10 and the verifiers that audit whole runs also remain there. A replay elsewhere confirms a result, but a [checkpoint](harness.md#checkpoints) still needs its run with the reference tools.
+
+With those tools, run `python3 -I -B` followed by the command for the checkpoint.
+
+* [`tools/k12_verify.py CACHE LEAN`](../tools/k12_verify.py) replays K0.11 and K0.12 as they were.
+* [`tools/k2_verify.py CACHE LEAN STORE`](../tools/k2_verify.py) checks the direct Rocq proofs from K0.5 through K2.2 with `--fresh`. Its recheck in one file still ends at K1.12. The K2 files join it at the end of K2. Add `--phase NAME` for one trial.
+* [`tools/k1_verify.py CACHE LEAN STORE --phase NAME`](../tools/k1_verify.py) runs one trial from K1. Without `--phase` it stops and points to `tools/k2_verify.py`. For the full K1 run use the merge of PR #31, `f4354fc`.
 
 ## Where this has been run
 

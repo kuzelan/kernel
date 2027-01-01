@@ -151,18 +151,21 @@ CONTROLS = {
 }
 
 
-def sources(control):
-    """A control leaves out the files after the one that it breaks. The one of K0.11 breaks what all of these import."""
-    names = list(THEOREMS)
-    if control == "match":
-        return {}
-    if control not in CONTROLS:
-        return {name: Path(f"proof/k1/{name}.v").read_text() for name in names}
-    broken, old, new, _ = CONTROLS[control]
-    found = {name: Path(f"proof/k1/{name}.v").read_text() for name in names[:names.index(broken) + 1]}
-    require(found[broken].count(old) == 1, "expected one place to change")
-    found[broken] = found[broken].replace(old, new)
+def table_sources(folder, theorems, change):
+    """A control leaves out the files after the one that it breaks."""
+    names = list(theorems)
+    if change:
+        names = names[:names.index(change[0]) + 1]
+    found = {name: Path(f"proof/{folder}/{name}.v").read_text() for name in names}
+    if change:
+        broken, old, new, _ = change
+        require(found[broken].count(old) == 1, "expected one place to change")
+        found[broken] = found[broken].replace(old, new)
     return found
+
+
+def sources(control):
+    return {} if control == "match" else table_sources("k1", THEOREMS, CONTROLS.get(control))
 
 
 def only_table(name, source, code, output, fixed, changed):

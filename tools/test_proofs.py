@@ -15,6 +15,11 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import proofs
+import k1_rocq
+import k1_slot
+import k11_rocq
+import k12_verify
+import k2_verify
 
 # Its objects depend on the source and on the imported objects, as Rocq's do.
 ROCQ = f"""#!{sys.executable} -I
@@ -45,6 +50,28 @@ class Trial:
         if done.returncode and not allow_rejection:
             raise ValueError(done.stdout)
         return done.returncode, done.stdout
+
+
+class Order(unittest.TestCase):
+    def test_files_in_import_order_and_what_each_control_leaves_out(self):
+        k2 = ["Outline", "Writer", "Examples", "Parser", "RoundTrip", "OneImage"]
+        order = [*k11_rocq.MODULES, "Config", *k1_rocq.THEOREMS, *k2, *k12_verify.step(None).MODULES[1:],
+                 *k1_slot.THEOREMS]
+        self.assertEqual(set(order), k2_verify.MODULES)
+        for control in (None, *k2_verify.ABSENT):
+            driver = proofs.step(control).driver
+            files = driver.sources(*[b""] * len(driver.IMAGES))
+            broken = driver.CONTROLS.get(control, ())
+            accepted = [name for name in files if name not in broken]
+            self.assertEqual(accepted, [name for name in order if name not in k2_verify.ABSENT.get(control, ())])
+            expected = k2
+            if control in ("match", "unchecked"):
+                expected = []
+            elif control == "whitewash":
+                expected = k2[:2]
+            elif control in ("overlong", "zerofill", "unmeasured", "rerouted", "overmapped"):
+                expected = k2[:4]
+            self.assertEqual([name for name in files if name in k2], expected)
 
 
 class Store(unittest.TestCase):

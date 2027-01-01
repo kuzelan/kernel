@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import k05_externs
@@ -37,6 +38,9 @@ class Stage(unittest.TestCase):
             changed = k1_rocq.sources(control)
             self.assertEqual(list(changed), order[:order.index(broken) + 1])
             self.assertEqual([name for name in changed if changed[name] != clean[name]], [broken])
+        for text in ("", clean["Address"] * 2):
+            with patch.object(Path, "read_text", return_value=text), self.assertRaisesRegex(ValueError, "one place"):
+                k1_rocq.sources("unchecked")
 
     def test_only_the_predicted_answers_count(self):
         for control, (name, _, _, answers) in k1_rocq.CONTROLS.items():

@@ -54,8 +54,8 @@ A checkpoint is one to three steps that are verified, reviewed and merged togeth
 | End of a stage, release, or a change of the model or the proof tools | The checkpoint's full run compiles every machine proof again and adds one universal recheck of all of them |
 
 * **Provisional until merge.** A later step may build on an earlier one in the same checkpoint. Work outside it waits for the merge, apart from experiments labelled provisional. If a later step changes an earlier one, repeat the affected step checks and have the change read again.
-* **One [universal recheck](#recheck-in-one-file) per stage.** It repeats all machine proofs in one file, with the 83 functions that the model leaves undefined as variables. In between, every checkpoint audits the assumption report of each theorem. It lists the functions that the proof uses and shows that nothing else is unproved. Such a proof uses only the type of each function, so it holds for all functions of these types, and K0.3 showed that they exist. Only the recheck confirms this by machine. It alone compares which functions each finished theorem takes and checks the restated obligations, so report these as open until then. Run it earlier if a step changes the model, the undefined functions or how proofs depend on them. Every definition and theorem needs a name of its own across all machine proofs, or the one file does not compile. `tools/k1_verify.py` looks for names used twice in every full run. A clash that it misses, or a lack of memory for the one file, shows only at the end of the stage.
-* **What counts as a change of the proof tools.** A change of the pinned tools, of `tools/proofs.py`, or of a script that earlier proofs are also checked with. Adding new proofs, with their entries in the lists of `tools/k1_rocq.py` or `tools/k1_slot.py` and their trials and pins in `tools/k1_verify.py`, is no such change, as long as the code that checks the earlier proofs stays as it is.
+* **One [universal recheck](#recheck-in-one-file) per stage.** It repeats all machine proofs in one file, with the 83 functions that the model leaves undefined as variables. In between, every checkpoint audits the assumption report of each theorem. It lists the functions that the proof uses and shows that nothing else is unproved. Such a proof uses only the type of each function, so it holds for all functions of these types, and K0.3 showed that they exist. Only the recheck confirms this by machine. It alone compares which functions each finished theorem takes and checks the restated obligations, so report these as open until then. Run it earlier if a step changes the model, the undefined functions or how proofs depend on them. Every definition and theorem needs a name of its own across all machine proofs, or the one file does not compile. `tools/k2_verify.py` looks for names used twice in every full run. A clash that it misses, or a lack of memory for the one file, shows only at the end of the stage.
+* **What counts as a change of the proof tools.** A change of the pinned tools, of `tools/proofs.py`, or of a script that earlier proofs are also checked with. Adding new proofs, with their entries in the lists of `tools/k1_rocq.py`, `tools/k1_slot.py` or `tools/k2_rocq.py` and their trials and pins in `tools/k1_verify.py` or `tools/k2_verify.py`, is no such change, as long as the code that checks the earlier proofs stays as it is.
 * **Time decides nothing.** A slow proof is as good as a fast one. Give the time of each compiled proof in the PR, so that growth stays visible. Compare totals only between runs that compiled the same proofs, such as those with `--fresh`. Rocq sometimes never finishes, so `tools/proofs.py` stops a file after two hours. That leaves the result open and does not refute the proof. The limits of 8 GiB per process and 20 GiB of storage remain. The time limits in the K0 records and tools applied to K0 and stay there.
 * **One verifier.** Give the checkpoint a single command with phases that can run separately. Extend it for each step instead of copying the previous one.
 
@@ -65,7 +65,7 @@ A checkpoint is one to three steps that are verified, reviewed and merged togeth
 [shared definitions](k11-rocq.md) in front of them and the proofs of stage K1 ([regions](k1-regions.md),
 [entries](k1-entries.md), [register values](k1-encoding.md), [the routine for one slot](k1-slot.md),
 [whole windows](k1-window.md), [the routine that installs a window](k1-switch.md) and
-[the wrapper that commits it](k1-commit.md)).
+[the wrapper that commits it](k1-commit.md)). It also checks the [manifest encoder and parser](k2-manifest.md) of K2.
 It keeps each compiled proof in a store. It loads a proof when its source,
 its imports, the model, the flags and the tools all have the digests they had when it was compiled. Otherwise
 it compiles it. A step that adds machine proofs adds them to this command.
@@ -75,15 +75,19 @@ cache="$HOME/dev/kuzelan/kernel-k03-tools-v1/cache"
 lean=PATH_TO_THE_PINNED_LEAN
 store="$HOME/dev/kuzelan/kernel-proofs/draft"
 mkdir -p "$store"
-./dev trial K0.12 proof -- python3 -I -B tools/proofs.py "$cache" "$lean" "$store"
-./dev trial K0.12 mutation -- python3 -I -B tools/proofs.py "$cache" "$lean" "$store" --control width
+./dev trial K2.2 proof -- python3 -I -B tools/proofs.py "$cache" "$lean" "$store"
+./dev trial K2.2 mutation -- python3 -I -B tools/proofs.py "$cache" "$lean" "$store" --control overlong
 ```
 
 * **Every run** links the images again, prints the output of every proof and audits its assumption report and examples, also for loaded proofs. It refuses a proof file with a word such as `Axiom` or `Admitted`, because the audit compares only the names of assumptions. The last two lines say how many proofs were loaded and which were compiled. Give them in the PR for each trial.
 * **A control** compiles only what its change reaches. Compare the names with those you expect. Its restoration has to print the same `proof` lines, with the key and object of each proof, as the clean run before it. Success alone is not enough, because the store may hold several good versions.
 * **Keep two stores.** Use `draft` during development. Only the independent full run uses `accepted`, so it compiles everything that no earlier full run has compiled. Start one run at a time on a store. A second one may stop with an error.
 * **`--fresh`** compiles every proof and requires the stored results again. Use it at the end of a stage and when [shared proof tools change](#checkpoints).
-* **This is one part of the full run.** The checkpoint's verifier adds the pins of accepted files, the audit of each trial record, the comparisons between trials and with earlier runs, the Lean proofs, any comparison with QEMU, the other controls and `./dev check`. See [`tools/k12_verify.py`](../tools/k12_verify.py), which also has the universal recheck, and [`tools/k1_verify.py`](../tools/k1_verify.py) for stage K1, which adds the pins, the comparison of names, the audit of each record, the comparison between its trials, the recheck in one file and `./dev check`.
+* **This is one part of the full run.** For K2 the independent reviewer runs `python3 -I -B tools/k2_verify.py CACHE LEAN STORE` with the reference tools and the `accepted` store. The [verifier](../tools/k2_verify.py) checks pins and names. At this checkpoint it runs the direct proofs with `--fresh`, all K2 controls, selected earlier controls, the restoration and the recheck in one file. It audits the records, compares the trials and runs `./dev check`.
+
+For one trial add `--phase NAME`. [`tools/k1_verify.py`](../tools/k1_verify.py) still takes any single
+phase of K1. Without `--phase` it stops before the first trial and points to `tools/k2_verify.py`.
+[`tools/k12_verify.py`](../tools/k12_verify.py) replays the original K0.11 and K0.12 checkpoint.
 
 ### Recheck in one file
 
@@ -91,7 +95,9 @@ mkdir -p "$store"
 ./dev trial K1.12 proof -- python3 -I -B tools/k1_recheck.py "$cache" "$lean"
 ```
 
-[`tools/k1_recheck.py`](../tools/k1_recheck.py) puts the model, the machine proofs of K0.5 to K0.10 and K0.12, the shared definitions and the proofs of K1 into one file. The files with fixed obligations stay out of it and are proved again on top. The tool uses no store. `tools/k1_verify.py` runs it as its last phase, after the restoration.
+[`tools/k1_recheck.py`](../tools/k1_recheck.py) puts the model, the machine proofs of K0.5 to K0.10 and K0.12, the shared definitions and the proofs of K1 into one file. The files with fixed obligations stay out of it and are proved again on top. The tool uses no store. `tools/k2_verify.py` runs it as its last phase, after the restoration.
+
+The recheck still ends at K1.12. The direct count must equal the recheck count plus the closed reports of K2.1 and K2.2. The K2 files join the recheck at the end of the stage.
 
 * **Names and texts.** No name of K1 may stand in the other proofs, the model or the libraries that the file imports. Two names of K1 also stand in a library, so the generated file has others for them. This does not look at the names of the shared definitions. The combined file and the files with the fixed obligations have pinned digests.
 * **Proofs.** The 83 functions that the model leaves undefined are variables of the one file. Rocq has to accept one term made of all its theorems, and for each type of function a value of that type, without an axiom. The fixed obligations, seven files of K0 and the one of K1.12, are proved again in files of their own, for any functions of these types. The other steps of K1 have no such file.

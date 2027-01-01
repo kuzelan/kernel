@@ -34,6 +34,13 @@ Steps that share a specification share an entry.
 
 This finishes K1. K2 has to provide boot and the first entry conditions. K3 has to provide the kernel's trap handler, the saving and restoring of registers and the return to User. K3.6 must account for the effects of whole User instructions. Which code encodes the addresses for the switch is still open.
 
+### Configuration and boot (K2)
+
+* **[K2.1](evidence/K2.1.md)** gives the manifest encoder in Rocq. For every checked candidate whose profile revision fits in 64 bits, it writes 448 bytes.
+* **[K2.2](evidence/K2.2.md)** proves that the independent parser accepts exactly the encodings of outlines whose numbers fit in 64 bits. Under the [profile and image conditions](docs/k2-manifest.md#one-image-one-candidate), two checked candidates for the same image agree in every field, with requested access compared one request at a time.
+
+The next step, [K2.3](docs/steps/02-boot.md), checks the layout, entry addresses, PMP capacity, profile revision and budget on the host.
+
 ## Design and proof scope
 
 The target is a kernel for one RV64 hart with two mutually distrustful clients, A and B, and an immutable read service, S. The kernel binds each call to the running client, controls physical memory protection (PMP) and reserves time for all three roles. S checks the caller’s grants and interprets tenant keys.
