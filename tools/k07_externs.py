@@ -16,17 +16,19 @@ def bindings(externals):
     return {**dict.fromkeys(EXPORTS, []), "calls": prior["three_calls"], "linked_resume": prior["linked_entry"]}
 
 
-def extend(universal, sources, prior, modules, exports):
+def extend(universal, sources, prior, modules, exports, plain="Read_plain"):
     """Add modules to the flattened proofs, before the Section closes, and report each of their lemmas."""
     body, after = universal.split("End K05Externals.\n")
     exported, witnesses = after.split("Definition witness_", 1)
     included = {"rv64d_types", "rv64d", *prior}
-    parts, names = [body], []
+    parts, names, libraries = [], [], []
     for name in modules:
         names.extend(k05.reports(sources[name]))
-        parts.extend(k06.flatten(name, sources[name], included, body))
+        parts.extend(k06.flatten(name, sources[name], included, body, libraries, plain))
         included.add(name)
     require(len(names) == len(set(names)), "duplicate assumption reports")
+    loads = "".join(dict.fromkeys(libraries))
+    parts.insert(0, body.replace("Section K05Externals.", loads + "Section K05Externals."))
     parts.extend(["End K05Externals.\n", exported])
     parts.extend(f"About {name}.\n" for name in (*exports, *names))
     parts.extend(f"Print Assumptions {name}.\n" for name in names)
@@ -34,15 +36,16 @@ def extend(universal, sources, prior, modules, exports):
     return "".join(parts)
 
 
-def restate(name, source, externals, bound, theorem):
-    """The fixed obligations over fresh arguments. theorem is what they apply, and takes all they need."""
+def restate(name, source, externals, bound):
+    """Restate the fixed obligations over the union of the arguments they need, in model order."""
     # As in K0.6, reach the obligations only after all preceding reports have
     # closed. Rebind arbitrary arguments, never the inhabitants in Universal.
     theorems, reports = source[source.index("Theorem "):].split("Print Assumptions ", 1)
     control = ["From Stdlib Require Import ZArith List.\nFrom stdpp Require Import bitvector.definitions.\n",
                "Require Import SailStdpp.Base.\nFrom Riscv Require Import rv64d_types Universal.\n",
                f"Import ListNotations.\nOpen Scope Z.\nSection {name}.\n"]
-    control.extend(f"Variable {key} {externals[key]}.\n" for key in bound[theorem])
+    needed = set().union(*bound.values())
+    control.extend(f"Variable {key} {signature}.\n" for key, signature in externals.items() if key in needed)
     control.extend(f"Definition {key} := @Universal.{key}\n  {' '.join(taken)}.\n"
                    for key, taken in bound.items() if taken)
     control.extend([theorems, f"End {name}.\nSet Printing Depth 10000.\n"])
@@ -58,4 +61,4 @@ def generate(model, sources):
     prior = k06.generate(model, {name: sources[name] for name in PRIOR})
     return prior | {
         "Universal": extend(prior["Universal"], sources, set(PRIOR) - {"Check", "Required"}, MODULES, EXPORTS[1:]),
-        "UniversalResumed": restate("Resumed", sources["Resumed"], externals, bindings(externals), "linked_resume")}
+        "UniversalResumed": restate("Resumed", sources["Resumed"], externals, bindings(externals))}

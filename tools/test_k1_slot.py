@@ -19,7 +19,7 @@ OTHERS = SimpleNamespace(
     driver=SimpleNamespace(CONTROLS={}, IMAGES={"image": None}, sources=lambda data: {"Other": data.decode()},
                            assemblies=lambda _: {}, cases=lambda _: {}, rejection=None),
     MODULES=("Other",), dependencies=lambda arguments, control: {})
-LINKED = [b"other", k1_image.expected_rocq("normal"), k1_image.expected_rocq("normal", k1_image.SWITCH)]
+LINKED = [b"other", *(k1_image.expected_rocq("normal", im) for im in k1_slot.IMAGES.values())]
 
 
 class Slot(unittest.TestCase):
@@ -31,33 +31,35 @@ class Slot(unittest.TestCase):
         for control in (None, *k1_slot.CONTROLS):
             added = k1_slot.add(OTHERS, control)
             driver = added.driver
-            names = ["Other", *k1_slot.SLOT_THEOREMS]
-            cases = {"slot_image": control}
-            linked = LINKED[:2]
-            if control not in k1_slot.SLOT_CONTROLS:
-                names += list(k1_slot.SWITCH_THEOREMS)
-                cases = {"slot_image": "normal", "switch_image": control or "normal"}
-                linked = LINKED
-                if control:
-                    names.remove("SwitchPlaced")
-            files = driver.sources(*linked)
+            names = ["Other", *k1_slot.THEOREMS]
+            cases = dict.fromkeys(k1_slot.IMAGES, "normal")
+            if control in k1_slot.SLOT_CONTROLS:
+                names = names[:names.index("Placed") + 1]
+                cases = {"slot_image": control}
+            elif control in k1_slot.SWITCH_CONTROLS:
+                names = names[:names.index("SwitchRuns") + 1]
+                cases = {"slot_image": "normal", "switch_image": control}
+            elif control:
+                names.remove("CommitPlaced")
+                cases["commit_image"] = control
+            files = driver.sources(*LINKED[:1 + len(cases)])
             self.assertEqual(list(files), names)
             self.assertEqual(driver.cases(control), cases)
-            self.assertEqual(files["SlotFiles"], LINKED[1].decode())
-            if "SwitchFiles" in files:
-                self.assertEqual(files["SwitchFiles"], LINKED[2].decode())
+            for i, name in enumerate(k1_slot.LINKED[:len(cases)], 1):
+                self.assertEqual(files[name], LINKED[i].decode())
             broken = driver.CONTROLS.get(control, ())
             self.assertEqual(set(added.dependencies([], control)),
                              {t for name in files if name not in broken for t in k05_externs.reports(files[name])})
         for control in ("match", "width", "vector", *k1_rocq.CONTROLS):
             self.assertIs(k1_slot.add(OTHERS, control), OTHERS)
 
-    def test_switch_adds_the_import_only_to_its_own_proofs(self):
+    def test_k12_import_and_image_commands(self):
         command = k1_slot.add(OTHERS, None).driver.command
         args = Path("cache"), Path("lean"), Path.cwd()
         for name in k1_slot.THEOREMS:
-            self.assertEqual("K12" in command(name, *args)[1], name in k1_slot.SWITCH_THEOREMS)
-        self.assertEqual(command("switch_image", *args)[1], [*command("slot_image", *args)[1], "switch"])
+            self.assertEqual("K12" in command(name, *args)[1], name not in k1_slot.SLOT_THEOREMS)
+        for stem in ("switch", "commit"):
+            self.assertEqual(command(stem + "_image", *args)[1], [*command("slot_image", *args)[1], stem])
 
     def test_each_control_changes_its_lines(self):
         for image, controls in [(k1_image.SLOT, k1_slot.SLOT_CONTROLS), (k1_image.SWITCH, k1_slot.SWITCH_CONTROLS)]:
@@ -72,8 +74,26 @@ class Slot(unittest.TestCase):
                 if image == k1_image.SWITCH:
                     self.assertEqual(sources[k1_image.SLOT.source], k1_image.SLOT.source.read_text())
 
+    def test_only_the_private_switch_changes_in_the_wrapper(self):
+        commit, switch = k1_image.COMMIT, k1_image.SWITCH
+        self.assertEqual(k1_slot.COMMIT_CONTROLS.keys(), commit.changes.keys() - {"normal"})
+
+        def instructions(case):
+            files = k1_slot.add(OTHERS, case).driver.assemblies(case)
+            self.assertEqual(files[switch.source], switch.source.read_text())
+            return [line for path in (commit.source, *commit.includes)
+                    for line in files[path].splitlines() if line.startswith("    ")]
+
+        clean = instructions(None)
+        self.assertEqual(len(clean), 55)
+        for case in k1_slot.COMMIT_CONTROLS:
+            pairs = zip(clean, instructions(case), strict=True)
+            self.assertEqual({i for i, (before, after) in enumerate(pairs) if before != after},
+                             commit.changes[case].keys())
+
     def test_only_the_predicted_answers_count(self):
-        for name, controls in [("Placed", k1_slot.SLOT_CONTROLS), ("SwitchRuns", k1_slot.SWITCH_CONTROLS)]:
+        for name, controls in [("Placed", k1_slot.SLOT_CONTROLS), ("SwitchRuns", k1_slot.SWITCH_CONTROLS),
+                               ("CommitRuns", k1_slot.COMMIT_CONTROLS), ("HistoryRuns", k1_slot.COMMIT_CONTROLS)]:
             source = Path(f"proof/k1/{name}.v").read_text()
             line = source[:source.index(k1_rocq.TABLE)].count("\n") + 1
             fixed = k1_slot.table(name, None)
@@ -82,7 +102,8 @@ class Slot(unittest.TestCase):
                 good = (f'File "./{name}.v", line {line}, characters 19-30:\nError: Unable to unify\n '
                         f'"{fixed}"\nwith\n "{table}".\n\n')
                 driver = k1_slot.add(OTHERS, control).driver
-                self.assertEqual(driver.CONTROLS[control], (name,))
+                tables = ("CommitRuns", "HistoryRuns") if control in k1_slot.COMMIT_CONTROLS else (name,)
+                self.assertEqual(driver.CONTROLS[control], tables)
                 driver.rejection(control, name, source, 1, good)
                 others = [k1_slot.table(name, c) for c in (None, *controls) if c != control]
                 for code, output in [(0, good), (1, ""), (1, CLOSED + good),
@@ -99,9 +120,15 @@ class Slot(unittest.TestCase):
         self.assertEqual(expected["masked_fetch"], {"plat_term_write"})
         self.assertEqual(expected["unlocked_fetch"], set())
         self.assertEqual(expected["pmp_compare"], set(model) - {"valid_reservation"})
-        for name in ("switch_installs", "switch_branch", "switch_answers", "switch_role"):
+        self.assertEqual(expected["denied_no_bus"], {"plat_term_write"})
+        self.assertEqual(expected["denied_active"], set(model) - {"valid_reservation"})
+        self.assertEqual(expected["commit_link"], set(model) - {"valid_reservation"})
+        for name in ("switch_installs", "switch_branch", "switch_answers", "switch_role", "commit_answers",
+                     "history_answers", "contained_stays", "commit_histories", "commit_switch",
+                     "containment_required", "switch_required", "histories_required"):
             self.assertEqual(expected[name], set(model))
-        for name in ("switch_test_exact", "switch_encodes", "switch_witness", "switch_linked"):
+        for name in ("switch_test_exact", "switch_encodes", "switch_witness", "switch_linked", "commit_linked",
+                     "commit_witness", "commit_private", "machine_exception", "fetch_cases", "contained_exception"):
             self.assertEqual(expected[name], set())
 
         def printed(needed):
@@ -116,16 +143,22 @@ class Slot(unittest.TestCase):
 
     def test_the_list_of_kernel_code_has_each_linked_word(self):
         text = Path("kernel/README.md").read_text()
-        for image, install, check, writes, reads in [(k1_image.SLOT, "slot_programmed", "check_exact", 6, 5),
-                                                     (k1_image.SWITCH, "switch_installs", "switch_check", 11, 20)]:
+        for image, covered in [
+                (k1_image.SLOT, ["slot_programmed"] * 6 + ["check_exact"] * 5 + ["slot_programmed", "stays_stuck"]),
+                (k1_image.SWITCH, ["switch_installs"] * 11 + ["switch_check"] * 20 +
+                 ["switch_installs", "stays_stuck"]),
+                (k1_image.COMMIT, """commit_mark commit_pc commit_offset commit_vector commit_copy commit_upper
+                    commit_low commit_number commit_equal commit_shift commit_number commit_equal commit_upper
+                    commit_low commit_shift commit_number pmp_compare commit_copy commit_link commit_mark
+                    commit_return contained_next""".split())]:
             step = re.escape(image.step)
             rows = re.findall(rf"^\| {step} \| (\d+) \| `(\w{{8}})` \| `(.*)` \| `(\w+)` \|$", text, re.M)
             instructions = [line.split("#")[0].strip() for line in image.source.read_text().splitlines()
                             if line.startswith("    ")]
-            covered = [install] * writes + [check] * reads + [install, "stays_stuck"]
+            words = image.words[:22] if image == k1_image.COMMIT else image.words
             self.assertEqual(rows, [(str(i * 4), f"{word:08x}", op, theorem)
                                     for i, (word, op, theorem) in enumerate(
-                                        zip(image.words, instructions, covered, strict=True))])
+                                        zip(words, instructions, covered, strict=True))])
             self.assertLessEqual(set(covered), set(" ".join(k1_slot.THEOREMS.values()).split()))
 
 

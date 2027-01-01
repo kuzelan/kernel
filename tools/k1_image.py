@@ -1,4 +1,4 @@
-"""K1 trial images and transcript audit. Run LEAN ZIG [switch] in a fresh trial copy."""
+"""K1 trial images and transcript audit. Run LEAN ZIG [switch|commit] in a fresh trial copy."""
 
 from dataclasses import dataclass
 from functools import partial
@@ -20,7 +20,7 @@ LEAN_FILES = ("k04/Image.lean", "k04/Main.lean", "k09/Pages.lean", "k1/Image.lea
 
 @dataclass(frozen=True)
 class Routine:
-    """One source and its predicted words, including the changes for each control."""
+    """One object and its predicted words, including the changes for each control."""
     step: str
     source: Path
     OUT: Path
@@ -31,6 +31,7 @@ class Routine:
     parts: dict  # offset of the code, length and digest of each normal file
     entry: tuple = ()
     edits: tuple = ()  # changes to the layout in K1's part of the Lean input
+    includes: tuple = ()  # private copies prepared by the trial
 
     def audit_log(self, log, lean, zig):
         return audit_log(log, lean, zig, self)
@@ -47,6 +48,14 @@ SLOT = Routine(
      "linked.elf": (4096, 4360, "65c2021d0e537a8874916ef02f0c4581c21ec170e70281a6dfc58bba0e618109"),
      "high.elf": (4044, 4312, "d4d609887b8789183862dc7dcda80ec83beb15b2422b95b202b2e38489b704f9")})
 
+
+def layout(length, offset, high):
+    """Adapt the slot layout and both probes, including the byte at each side."""
+    return ((b"52 bytes", f"{length} bytes".encode(), 1), (b"List.range 52", f"List.range {length}".encode(), 1),
+            (b"List.range 54", f"List.range {length + 2}".encode(), 2), (b"4044", str(offset).encode(), 7),
+            (b"0x87dfffcc", hex(high).encode(), 3), (b"0x87dfffcb", hex(high - 1).encode(), 1))
+
+
 SWITCH = Routine(
     "K1.10", Path("kernel/switch.s"), Path("build/switch-image"), Path("build/k1/SwitchFiles.v"),
     {"linked": 0x80000000, "high": 0x87dfff7c},
@@ -62,9 +71,22 @@ SWITCH = Routine(
     {"switch.o": (64, 600, "91c997eb88a2d3930c146db4df4b96395057cba5a6a959074c0a2799f0e6bac5"),
      "linked.elf": (4096, 4440, "f5cea9f615bbdf7566753a168a8a91a3ec3649192dc277f7761d7e18b70f60ea"),
      "high.elf": (3964, 4312, "5cf3aeba12bfdfc6b7266aeebec28c1fb4c587fea9372227dcea596f108a9c20")},
-    ("-e", "switch_window"),
-    ((b"52 bytes", b"132 bytes", 1), (b"List.range 52", b"List.range 132", 1), (b"List.range 54", b"List.range 134", 2),
-     (b"4044", b"3964", 7), (b"0x87dfffcc", b"0x87dfff7c", 3), (b"0x87dfffcb", b"0x87dfff7b", 1)))
+    ("-e", "switch_window"), layout(132, 3964, 0x87dfff7c))
+
+COMMIT = Routine(
+    "K1.11", Path("kernel/commit.s"), Path("build/commit-image"), Path("build/k1/CommitFiles.v"),
+    {"linked": 0x80000000, "high": 0x87dfff24},
+    (0x34001073, 0x00000317, 0x05030313, 0x30531073, 0x00008313, 0x000023b7, 0xb1d38393, 0x00100e13,
+     0x03c28263, 0x01039393, 0x00200e13, 0x01c28c63, 0x191923b7, 0xb1d38393, 0x02039393, 0x00300e13,
+     0x01c29a63, 0x00038293, 0x010000ef, 0x340e1073, 0x00030067, 0x0000006f) + SWITCH.words,
+    {"normal": {}, "unmarked": {0: 0x34002073}, "oldvec": {3: 0x30502073},
+     "markfirst": {18: 0x340e1073, 19: 0x00c000ef}, "anyrole": {16: 0x01ce1a63},
+     "noclear": {22: SWITCH.changes["retained"][0]},
+     "accrue": {22 + n: word for n, word in SWITCH.changes["retained"].items()}},
+    {"commit.o": (64, 784, "1e188a0e2c8198a511d918845896119a6900067889f26a6d9d9ab4e07c1204d9"),
+     "linked.elf": (4096, 4528, "4900490dc0e7d39b22428e6ac9b6cd0c7b498db47a2caac6c516aeee47a669f8"),
+     "high.elf": (3876, 4312, "02de88b4113ced05040ce6d971617d258f3418b30dd9b5625152bde51033ae9f")},
+    ("-e", "commit_window"), layout(220, 3876, 0x87dfff24), (Path("build/switch.s"),))
 
 
 def code(case, routine=SLOT):
@@ -110,7 +132,8 @@ def rocq_input(probes, routine=SLOT):
 
 def build(lean, zig, deadline, routine=SLOT):
     k04.OUT.mkdir()
-    (k04.OUT / routine.source.name).write_bytes(routine.source.read_bytes())
+    for source in (routine.source, *routine.includes):
+        (k04.OUT / source.name).write_bytes(source.read_bytes())
     *links, (check, prove, _) = commands(lean, zig, routine)
     for name, command, _ in links:
         k04.stage(name, command, deadline)
@@ -216,8 +239,7 @@ def audit_log(log, lean, zig, routine=SLOT):
 
 if __name__ == "__main__":
     routine = SLOT
-    if sys.argv[3:] == ["switch"]:
-        sys.argv.pop()
-        routine = SWITCH
+    if sys.argv[3:] in (["switch"], ["commit"]):
+        routine = {"switch": SWITCH, "commit": COMMIT}[sys.argv.pop()]
     k04.OUT = routine.OUT
     k06_image.main(routine.step, routine.FILES, partial(build, routine=routine), routine.audit_log)

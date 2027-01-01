@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Proof rules](proofs.md) · [Harness](harness.md) · [Reference tools](k03-tools.md)
 
-These instructions cover K0.1 to K0.12 and K1.1 to K1.10 on ARM64 macOS or x86-64 Linux.
+These instructions cover K0.1 to K0.12 and K1.1 to K1.12 on ARM64 macOS or x86-64 Linux.
 Everything comes from public sources. Use a clean checkout of this repository and run all commands from its root.
 
 ## Install these first
@@ -42,11 +42,11 @@ done
 
 Each trial has to print `Process exit 0`. The first one checks the Lean proofs of K0.1, K0.2 and K0.11.
 The loop checks what Lean proves about the linked programs of K0.5 to K0.7. The last trial checks the machine
-proofs of K0.5 to K0.12 and those of K1.1 to K1.10. With an empty store its log ends with two lines like these.
+proofs of K0.5 to K0.12 and those of K1.1 to K1.12. With an empty store its log ends with two lines like these.
 
 ```text
-0 loaded, 83 compiled: Shared Handoff Sample Facts Instances Config ...
-801 assumption reports as expected in 736 s, peak RSS 1342619648 bytes, storage 2077340 KiB
+0 loaded, 98 compiled: Shared Handoff Sample Facts Instances Config ...
+863 assumption reports as expected in 991 s, peak RSS 1342668800 bytes, storage 2080956 KiB
 ```
 
 `./dev trial` works in a temporary copy and prints the folder with the log. It keeps compiled proofs in `$tools/proofs`, so a second run with the same Python [loads them](harness.md#reuse-compiled-proofs).
@@ -64,7 +64,7 @@ Then see a wrong claim fail. This control removes the instruction LD from the ta
 * **What you build has digests of its own,** because it contains paths and differs between systems. The setup records those of Rocq, its libraries and the compiled model in `cache/built.json`. Later runs stop if one of them no longer matches. The other built programs, such as Sail, only help to produce these files and the fixed text of the model.
 * **You still trust** the tools, their sources, your compiler and your machine. A replay shows nothing about real processors.
 
-Some checks remain on the maintainer’s machine: the comparison with QEMU in K0.8, which is no proof, the [recheck of all machine proofs in one file](harness.md#checkpoints), the controls of K0.1, K0.2 and K0.5 to K0.10, and the verifiers that audit whole runs. A replay elsewhere confirms a result, but a [checkpoint](harness.md#checkpoints) still needs its run with the reference tools.
+Some checks remain on the maintainer’s machine: the comparison with QEMU in K0.8, which is no proof, the [recheck of all machine proofs in one file](harness.md#recheck-in-one-file), the controls of K0.1, K0.2 and K0.5 to K0.10, and the verifiers that audit whole runs. A replay elsewhere confirms a result, but a [checkpoint](harness.md#checkpoints) still needs its run with the reference tools.
 
 ## Where this has been run
 
@@ -73,5 +73,5 @@ Some checks remain on the maintainer’s machine: the comparison with QEMU in K0
 | Apple M3 Pro, macOS 27.0.1 | Python 3.12.8, Z3 4.13.0 | 21 min | 8 min |
 | AMD Ryzen 3 5300U, Ubuntu 26.04.1 | Python 3.14.4, Z3 4.8.12 | 34 min | 16 min |
 
-These runs predate K1. The [K1.10 run with an empty store](../evidence/K1.10.md#results) built and compared
-the linked files of K1.8 and K1.10 on the Mac. That check on Linux remains open.
+These runs predate K1. The [K1.12 run with an empty store](../evidence/K1.12.md#results) built and compared
+the linked files of K1.8, K1.10 and K1.11 on the Mac. That check on Linux remains open.

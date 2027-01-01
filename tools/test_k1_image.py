@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import k1_image as image
-from k1_image import SLOT, SWITCH
+from k1_image import SLOT, SWITCH, COMMIT
 
 
 def files(words, routine=SLOT):
@@ -44,7 +44,7 @@ class Audit(unittest.TestCase):
         return {case: log_of(case, files(words(case, routine), routine), routine) for case in routine.changes}
 
     def test_each_case_is_found_from_the_bytes(self):
-        for routine in (SLOT, SWITCH):
+        for routine in (SLOT, SWITCH, COMMIT):
             for case, log in self.logs(routine).items():
                 found = routine.audit_log(log, "lean", "zig")
                 self.assertEqual(found["case"], case)
@@ -72,6 +72,17 @@ class Audit(unittest.TestCase):
             self.assertEqual(log.count(option), 2 if option.startswith("-e") else 1)
             with self.assertRaisesRegex(ValueError, "transcript"):
                 SWITCH.audit_log(log.replace(option, "", 1), "lean", "zig")
+
+    def test_commit_wraps_the_same_switch_at_both_bases(self):
+        self.assertEqual(COMMIT.words[22:], SWITCH.words)
+        self.assertEqual(image.code("accrue", COMMIT)[88:], image.code("retained", SWITCH))
+        source = image.checked("", COMMIT)
+        for text in (b"List.range 220", b"0x87dfff24 3876", b"List.range 222).map (0x87dfff23"):
+            self.assertIn(text, source)
+        log = self.logs(COMMIT)["normal"]
+        self.assertEqual(log.count("-e commit_window "), 2)
+        with self.assertRaisesRegex(ValueError, "transcript"):
+            COMMIT.audit_log(log.replace("commit_window", "switch_window", 1), "lean", "zig")
 
     def test_other_files_are_refused(self):
         self.logs(SLOT)

@@ -27,8 +27,18 @@ Use [RISC-V Machine-Level ISA 1.12 §§3.7.1–3.7.2](https://docs.riscv.org/ref
 
 **[Checkpoints](../harness.md#checkpoints).** K1.1–K1.3 define addresses, regions and disjointness, with [one specification](../k1-regions.md). K1.4–K1.5 say which regions and rights one PMP entry can express, also with [one specification](../k1-entries.md). K1.6–K1.7 are the encoder and its independent decoder, again with [one specification](../k1-encoding.md). K2.3 waited for their merge. K1.8 is the first linked kernel routine, on its own, with [its specification](../k1-slot.md). K1.9 says what a whole window allows, also on its own, with [its specification](../k1-window.md). K1.10 installs a whole window in [one linked routine](../k1-switch.md) and is a checkpoint on its own.
 
-* K1.11 and K1.12 are planned as one checkpoint for the phase marker and the checked switch interface. This ends the stage and includes the recheck of all machine proofs in one file.
+* K1.11 and K1.12 are one checkpoint for the phase marker and the checked switch interface, with [one specification](../k1-commit.md). It ends the stage and includes the [recheck of all machine proofs in one file](../harness.md#recheck-in-one-file).
 
 **[K1.8 has no fence instruction](../k1-slot.md#order-and-synchronisation).** Merging it confirms this for a profile without address translation. In place of a fence ordering, its theorem lists the PMP writes in order, off, address and byte, and has both readbacks after the last write and before the return. Its success is proved under the [entry conditions](../k1-slot.md#entry-conditions), which ask for more than the row. None of the slots 0 to 15 is locked. The seven other bytes in the same configuration register stay the same when they are written back to themselves. Without this a neighbour can change although the routine returns, as in run 8 of the specification. For slot 15, entry 16 is no locked TOR entry. The proofs of the failure need none of these three.
 
 The window theorem constrains effective permissions. K3 links it to all actual U-mode instructions, trap paths and saved state. A diagnostic that sees the right register values once cannot discharge that link.
+
+## What the finished stage proves and leaves open
+
+Take a layout that fits, PMP settings without a lock, and any finite list of switches between A, B and S. Each switch that returns has installed and checked the window of the role that was asked for, and the marker names it. The [window theorem](../k1-window.md#the-window-of-a-role) says what each User PMP check then allows. A wrong number ends the list in a loop. So does an exception between two instructions, after the first four of the wrapper and at the latest before the fetch at the return address. While the memory stays the same, every call of the model's `try_step` during a switch and after a failure starts and ends in Machine mode, so no User instruction runs there.
+
+This rests on premises that later rows have to supply. The [record of K1.11](../../evidence/K1.11.md#open) lists them.
+
+* **[K2](02-boot.md)** provides the first state, the code at its address, the layout and the first return address. Which code encodes the eight addresses is open.
+* **[K3](03-execution.md)** provides the kernel's trap handler, the saving and restoring of registers, the return to User and whole User instructions. At the first four boundaries of a switch the old trap vector still applies, and at the second to fourth `mscratch` is already zero.
+* **Nothing here covers** a reset, the time that a switch takes, or real hardware.

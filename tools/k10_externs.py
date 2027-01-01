@@ -26,5 +26,5 @@ def generate(model, sources):
     prior = k09.combine(model, {name: sources[name] for name in PRIOR})
     included = set(PRIOR) - {"Check", "Required", "Resumed", "Denied"}
     combined = k07.extend(prior["Universal"], sources, included, MODULES, EXPORTS)
-    once = k07.restate("Once", sources["Once"], externals, bindings(externals), "linked_traps")
+    once = k07.restate("Once", sources["Once"], externals, bindings(externals))
     return prior | {"Universal": k09.gather(combined), "UniversalOnce": once}

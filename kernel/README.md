@@ -28,7 +28,7 @@ The routine programs slot 1 of the PMP, reads it back and returns only if the sl
 
 ## `switch.s`
 
-Under its [entry conditions](../docs/k1-switch.md#entry-conditions), `switch_window` clears all 16 slots before it writes any address. It installs the requested window and checks both configuration words and all eight addresses before returning. It does not call the routine in `slot.s`. No kernel image contains it yet, and nothing calls it.
+Under its [entry conditions](../docs/k1-switch.md#entry-conditions), `switch_window` clears all 16 slots before it writes any address. It installs the requested window and checks both configuration words and all eight addresses before returning. It does not call the routine in `slot.s`. The wrapper below calls `switch_window`.
 
 | Step | Offset | Word | Instruction | Theorem |
 | --- | ---: | --- | --- | --- |
@@ -67,3 +67,36 @@ Under its [entry conditions](../docs/k1-switch.md#entry-conditions), `switch_win
 | K1.10 | 128 | `0000006f` | `jal zero, fail` | `stays_stuck` |
 
 `switch_installs` covers the 32 calls through the return. From offset 44, `switch_check` allows any PMP contents if the read and branch pairs it reaches are present and fetchable. Under the [branch conditions](../docs/k1-switch.md#the-check-and-failure), `switch_branch` establishes `Stuck` at offset 128 for unequal operands.
+
+## `commit.s`
+
+Under its [entry conditions](../docs/k1-commit.md#one-switch), `commit_window` returns for 1 (A), 2 (B) or 3 (S) with the checked window and its number in `mscratch`. A wrong number leads to `stop` with a zero marker and unchanged PMP registers. The 33 words at offset 88 are the ones listed under [switch.s](#switchs).
+
+| Step | Offset | Word | Instruction | Theorem |
+| --- | ---: | --- | --- | --- |
+| K1.11 | 0 | `34001073` | `csrrw zero, mscratch, zero` | `commit_mark` |
+| K1.11 | 4 | `00000317` | `auipc t1, 0` | `commit_pc` |
+| K1.11 | 8 | `05030313` | `addi t1, t1, 80` | `commit_offset` |
+| K1.11 | 12 | `30531073` | `csrrw zero, mtvec, t1` | `commit_vector` |
+| K1.11 | 16 | `00008313` | `addi t1, ra, 0` | `commit_copy` |
+| K1.11 | 20 | `000023b7` | `lui t2, 2` | `commit_upper` |
+| K1.11 | 24 | `b1d38393` | `addi t2, t2, -1251` | `commit_low` |
+| K1.11 | 28 | `00100e13` | `addi t3, zero, 1` | `commit_number` |
+| K1.11 | 32 | `03c28263` | `beq t0, t3, go` | `commit_equal` |
+| K1.11 | 36 | `01039393` | `slli t2, t2, 16` | `commit_shift` |
+| K1.11 | 40 | `00200e13` | `addi t3, zero, 2` | `commit_number` |
+| K1.11 | 44 | `01c28c63` | `beq t0, t3, go` | `commit_equal` |
+| K1.11 | 48 | `191923b7` | `lui t2, 0x19192` | `commit_upper` |
+| K1.11 | 52 | `b1d38393` | `addi t2, t2, -1251` | `commit_low` |
+| K1.11 | 56 | `02039393` | `slli t2, t2, 32` | `commit_shift` |
+| K1.11 | 60 | `00300e13` | `addi t3, zero, 3` | `commit_number` |
+| K1.11 | 64 | `01c29a63` | `bne t0, t3, stop` | `pmp_compare` |
+| K1.11 | 68 | `00038293` | `addi t0, t2, 0` | `commit_copy` |
+| K1.11 | 72 | `010000ef` | `jal ra, .Lswitch` | `commit_link` |
+| K1.11 | 76 | `340e1073` | `csrrw zero, mscratch, t3` | `commit_mark` |
+| K1.11 | 80 | `00030067` | `jalr zero, 0(t1)` | `commit_return` |
+| K1.11 | 84 | `0000006f` | `jal zero, stop` | `contained_next` |
+
+`commit_start` reaches the call target or `stop`. After the checks, `commit_finish` covers the marker write and return. `commit_switch` joins these paths to the 32 calls of `switch_window`. The fourth call sets `mtvec` to `stop` and the wrapper leaves it there on return. From the fifth boundary through the return boundary, `contained_exception` puts the hart at `stop` on injection.
+
+Under the [local conditions](../docs/k1-commit.md#containment), `contained_branch` covers all eleven failure branches. The failure jump of `switch.s` is at offset 216 here. At either loop, `contained_stays` covers both a jump to itself and a denied fetch that traps to `stop`.

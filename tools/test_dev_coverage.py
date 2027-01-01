@@ -48,17 +48,21 @@ class Coverage(unittest.TestCase):
         self.assertIn('| 0 of 60, the loads |', self.table())
 
     def test_kernel_code_counts_when_its_record_is_finished(self):
+        commit = self.root / 'evidence/K1.11.md'
+        commit.write_text('**Status: open.**', encoding='utf-8')
         switch = self.root / 'evidence/K1.10.md'
         switch.write_text('**Status: open.**', encoding='utf-8')
         record = self.root / 'evidence/K1.8.md'
         record.write_text('**Status: open.**', encoding='utf-8')
-        self.assertIn('| 0 of 46 linked instructions |', self.table())
+        self.assertIn('| 0 of 68 linked instructions |', self.table())
         record.write_text('Finished.\n', encoding='utf-8')
-        self.assertIn('| 13 of 46 linked instructions |', self.table())
+        self.assertIn('| 13 of 68 linked instructions |', self.table())
         switch.write_text('Finished.\n', encoding='utf-8')
-        self.assertIn('| 46 of 46 linked instructions |', self.table())
+        self.assertIn('| 46 of 68 linked instructions |', self.table())
+        commit.write_text('Finished.\n', encoding='utf-8')
+        self.assertIn('| 68 of 68 linked instructions |', self.table())
         self.change('kernel/README.md', '| `stays_stuck` |', '| `not covered` |')
-        self.assertIn('| 45 of 46 linked instructions |', self.table())
+        self.assertIn('| 67 of 68 linked instructions |', self.table())
 
     def test_criteria_need_a_count(self):
         (self.root / 'evidence/K7.3.md').write_text('Finished.\n', encoding='utf-8')

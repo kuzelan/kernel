@@ -1,7 +1,7 @@
 """The checkpoints of stage K1. From the root of the checkout: python3 -I -B tools/k1_verify.py CACHE LEAN STORE.
 
-Every trial runs tools/proofs.py, which audits the proofs and checks the rejection that a control has to cause. This
-file checks what one trial cannot see: the pinned inputs, the trial records and the differences between the trials.
+The full run compiles every proof afresh, audits the controls and restoration, then rechecks the machine proofs
+in one file. This verifier checks the pinned inputs, trial records and differences between the trials.
 """
 
 import argparse
@@ -32,6 +32,7 @@ PINS = {
     "docs/k1-slot.md": "3ceda7d7d896c331a2946daf2b0e15290eca2e476c2c214ccea9f191be873133",
     "docs/k1-window.md": "599cf0fa6a8ceef5795d1bacef26f26bd18acb6cfaeab458d944f6d739a6f04b",
     "docs/k1-switch.md": "2329c24884aeafef84cc6808f7c0f84f59474211df690f438ba0b30d82823be9",
+    "docs/k1-commit.md": "6cb249271341a3c757d1c68bcddc3278b424f719cb6a671f9ff9c437b0047e12",
     "proof/k11/Shared.v": "f2f7e623a005b881dc92d4f4fcf2cfb66488f7219aa9561c17aad3197c02c486",
     "proof/k1/Address.v": "fbab71c5932a920b60899af63977f98f72fd24cdbf0bfae858a775e4402452c3",
     "proof/k1/Region.v": "432edb904307a2687290ff139f1f549f3fe2380a4080701eeb9a6ac68a00a3fb",
@@ -65,10 +66,26 @@ PINS = {
     "proof/k1/SwitchRole.v": "939cb9ba1568d382723ed8a315786a4c50a4a294d5fd9a13e31cc764d9a6874f",
     "proof/k1/SwitchRuns.v": "fb856d0459e0fceb505a5ad13f3513091e08cbd1b9404ee0f20d19a5ae7c3f40",
     "proof/k1/SwitchPlaced.v": "7e67f0b7d6f354d809f407dfd13afece5bb4ecd8df2eef575aa1034398f57be4",
+    "kernel/commit.s": "e3e4d1c4ef7287ef1acf32a8cd732f5c15f52dfa9b5966fd04459777e17bbab8",
+    "proof/k1/CommitCode.v": "e0ecbca140594f7ab0fa63c1e4a06820ddcac8f9201eabb577b8575676c66197",
+    "proof/k1/CommitSteps.v": "5c98074518a849940918834acd6ca685708e2404817ca381c72de20369579d1f",
+    "proof/k1/MachineException.v": "89125a678224f14487695938098621c002b5a18fad0ad93cee8844541ada1f9b",
+    "proof/k1/DeniedFetch.v": "639289e5654cbe6fd8dfbb365f32e02f62a00089da2f4ae68a31a20455836465",
+    "proof/k1/Containment.v": "b957ec5599febe83c481359e6dfcb9f216a0b5c99131f08adca8be26a4e1654b",
+    "proof/k1/CommitInstructions.v": "8bafbaa85b34afd0d7dddbc40492fb3995bd106920c02453949de3f0d96c2335",
+    "proof/k1/CommitStart.v": "52f61dc8f2d9966c6dde9bf94e366637e73ce9d69b47f5dd1be79454acbb59d3",
+    "proof/k1/Commit.v": "d2b3603afa01af70a4b99d9e3a11f4f0c6fe767f4ac768910831c7b3833f1c11",
+    "proof/k1/Histories.v": "36ca327aadaa9ea0cd97e20ab3830486513ec5461f902613a108765291ae39c4",
+    "proof/k1/CommitObligations.v": "250fd7d1a8075b27ee368ac2a2c55e76e93ebda60743d27f1327e30ec26a0650",
+    "proof/k1/CommitSamples.v": "8959685cd7ddf0f877c46b4b5ac19ff37a0cfb03938c2d2f28a76c7e590963ec",
+    "proof/k1/CommitRuns.v": "dc9bd2d3a7b9af09dca95959845d023760a871bb6b2613a87325850cbca45907",
+    "proof/k1/HistoryRuns.v": "18925e64ff4887373f9db6a4e40a5f15245196ac9e37338afe5adeabc6d08298",
+    "proof/k1/CommitPlaced.v": "36af6ef612783175e6a28a80013399254ecac13f700e9d0734013beca91b21ee",
 }
-REQUIRED = {*(f"tools/test_k1_{name}.py" for name in ("image", "rocq", "slot", "verify")), *PINS}
+REQUIRED = {*(f"tools/{prefix}k1_{name}.py" for name in ("image", "rocq", "slot", "verify", "recheck")
+              for prefix in ("", "test_")), "tools/k1_externs.py", "tools/proofs.py", *PINS}
 # Each phase is one trial, with its step and kind. A mutation has the name of its control.
-PHASES = {"proof": ("K1.10", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
+PHASES = {"proof": ("K1.12", "proof"), "unchecked": ("K1.1", "mutation"), "empty": ("K1.2", "mutation"),
           "wrap": ("K1.2", "mutation"), "touching": ("K1.3", "mutation"), "overlap": ("K1.3", "mutation"),
           "alias": ("K1.3", "mutation"), "shifted": ("K1.4", "mutation"), "uneven": ("K1.4", "mutation"),
           "small": ("K1.4", "mutation"), "oversized": ("K1.4", "mutation"), "strict": ("K1.4", "mutation"),
@@ -83,12 +100,16 @@ PHASES = {"proof": ("K1.10", "proof"), "unchecked": ("K1.1", "mutation"), "empty
           "missing": ("K1.9", "mutation"), "straddle": ("K1.9", "mutation"),
           "retained": ("K1.10", "mutation"), "stale": ("K1.10", "mutation"), "upper": ("K1.10", "mutation"),
           "bytesfirst": ("K1.10", "mutation"), "rejectfirst": ("K1.10", "mutation"),
+          "unmarked": ("K1.11", "mutation"), "oldvec": ("K1.11", "mutation"),
+          "markfirst": ("K1.11", "mutation"), "anyrole": ("K1.11", "mutation"),
+          "noclear": ("K1.12", "mutation"), "accrue": ("K1.12", "mutation"),
           "match": ("K0.11", "mutation"), "width": ("K0.12", "mutation"), "vector": ("K0.12", "mutation"),
-          "restore": ("K1.10", "restore")}
+          "restore": ("K1.12", "restore"), "recheck": ("K1.12", "proof")}
 # The files that a control changes and Rocq still accepts. The controls in k1_rocq have none.
 REACHED = {"match": ("Shared", "Handoff"), **k12_verify.REACHED,
            **dict.fromkeys(k1_slot.SLOT_CONTROLS, ("SlotFiles",)),
-           **dict.fromkeys(k1_slot.SWITCH_CONTROLS, ("SwitchFiles",))}
+           **dict.fromkeys(k1_slot.SWITCH_CONTROLS, ("SwitchFiles",)),
+           **dict.fromkeys(k1_slot.COMMIT_CONTROLS, ("CommitFiles", "CommitSamples"))}
 NAMES, ROUTINES = list(k1_rocq.THEOREMS), list(k1_slot.THEOREMS)
 MODULES = {*k11_rocq.MODULES, *NAMES, *k12_verify.step(None).MODULES, *ROUTINES}
 # The files that a control breaks or leaves out. K1.8 imports K0.10, so K0.12's controls leave out both.
@@ -96,8 +117,7 @@ ABSENT = {"match": ("Sample", "Facts", "Instances", *NAMES, *ROUTINES),
           **{name: (broken, *k10_externs.MODULES, "Once", *ROUTINES)
              for name, (broken, _) in k12_verify.driver.CONTROLS.items()},
           **{name: (*NAMES[NAMES.index(broken):], *ROUTINES) for name, (broken, *_) in k1_rocq.CONTROLS.items()},
-          **dict.fromkeys(k1_slot.SLOT_CONTROLS, ("Placed", *k1_slot.SWITCH_THEOREMS)),
-          **dict.fromkeys(k1_slot.SWITCH_CONTROLS, ("SwitchRuns", "SwitchPlaced"))}
+          **{name: tuple(ROUTINES[ROUTINES.index(first):]) for name, (first, *_) in k1_slot.BROKEN.items()}}
 # The names that a file of K1 declares: definitions and theorems, the constructor of a record and its fields, and the
 # constructors of an inductive type.
 DECLARED = re.compile(r"^(?:Local )?(?:Theorem|Lemma|Definition|Fixpoint|Inductive|Record|Class|Ltac)\s+(\w+)|"
@@ -106,7 +126,9 @@ INDUCTIVE = re.compile(r"^Inductive .*?\.(?!\S)", re.M | re.S)
 
 
 def check_names(own, others):
-    """The recheck at the end of the stage puts all proofs in one file. So a name of K1 may stand nowhere else."""
+    """The recheck at the end of the stage puts all proofs in one file. So a name of K1 may stand nowhere else.
+
+    Returns those names."""
     own = [re.sub(r"\(\*.*?\*\)", "", text, flags=re.S) for text in own]
     names = [name for text in own for found in DECLARED.findall(text) for name in found if name]
     names += [name for text in own for cases in INDUCTIVE.findall(text)
@@ -114,6 +136,7 @@ def check_names(own, others):
     used = {word for text in others for word in re.findall(r"\w+", text)}
     clashes = sorted(name for name in set(names) if name in used or names.count(name) > 1)
     require(not clashes, f"used before: {clashes}")
+    return set(names)
 
 
 def preflight(cache, lean):
@@ -129,10 +152,14 @@ def preflight(cache, lean):
     return inputs
 
 
-def run_phase(name, tools, inputs):
+def run_phase(name, tools, inputs, *, fresh=False):
     step, kind = PHASES[name]
     control = ["--control", name] if kind == "mutation" else []
     command = [sys.executable, "-I", "-B", "tools/proofs.py", *tools, *control]
+    if name == "recheck":
+        command = [sys.executable, "-I", "-B", "tools/k1_recheck.py", *tools[:2]]
+    elif fresh:
+        command.append("--fresh")
     status, run = trial(ROOT, step, kind, ["--", *command])
     require(status == bool(control), f"{name}: exit {status}")
     record, output = json.loads((run / "trial.json").read_text()), (run / "output.log").read_text()
@@ -140,8 +167,15 @@ def run_phase(name, tools, inputs):
     require([record[field] for field in ("kind", "argv", "exit_code", "inputs")] == [kind, command, status, inputs],
             f"{name}: the record is of another trial")
     result = output.splitlines()[-2:]
-    require(re.fullmatch(r"\d+ loaded, \d+ compiled: .+\n\d+ assumption reports as expected in .+", "\n".join(result)),
-            f"{name}: did not reach the end")
+    if name == "recheck":
+        counts = re.fullmatch(r"(\d+) with the functions of their direct report, (\d+) with more\n"
+                              r"(\d+) reports over 83 variables in .+", "\n".join(result))
+        require(counts and int(counts[1]) + int(counts[2]) == int(counts[3]), "incomplete one-file recheck")
+    else:
+        direct = r"\d+ loaded, \d+ compiled: .+\n\d+ assumption reports as expected in .+"
+        require(re.fullmatch(direct, "\n".join(result)),
+                f"{name}: did not reach the end")
+        require(not fresh or result[0].startswith("0 loaded,"), "loaded proofs in a fresh build")
     print(*result, sep="\n", flush=True)
     lines = re.findall(r"^proof .*", output, re.M)
     proofs = dict(re.findall(r"^proof (\w+) ([0-9a-f]{64} [0-9a-f]{64})$", output, re.M))
@@ -176,8 +210,10 @@ def main():
         run_phase(args.phase, tools, inputs)
         print(f"One {args.phase} trial matched. This is not the full run.")
         return
-    trials = {name: run_phase(name, tools, inputs) for name in PHASES}
-    compare({name: found["proofs"] for name, found in trials.items()})
+    trials = {name: run_phase(name, tools, inputs, fresh=name == "proof") for name in PHASES}
+    compare({name: found["proofs"] for name, found in trials.items() if name != "recheck"})
+    require(trials["proof"]["result"][1].split()[0] == trials["recheck"]["result"][1].split()[0],
+            "different proof counts in the direct and one-file runs")
     archive = Path(tempfile.mkdtemp(prefix="verify-k1-", dir=ROOT / ".evidence"))
     with (archive / "check.log").open("w") as log:
         subprocess.run(["./dev", "check"], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True)
