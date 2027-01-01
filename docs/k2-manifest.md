@@ -87,7 +87,7 @@ The parts stand in the order of `all_parts`. In the word for the access of a rol
 
 **For a candidate without the right `Shape`** the encoder writes what the candidate says: as many subjects and routes as it has, with their number in front, and every requested access. With more or fewer of them the later words move, and word 1 is the length of this string. It repairs and hides nothing.
 
-**Numbers that do not fit.** The fields of a candidate have no upper bound. If a word that the encoder would write is 2^64 or more, it returns the empty string, which the parser refuses. Otherwise the subject 2^64 + 2 would have the bytes of 2. The numbers in a grant are not written, so they do not matter here.
+**Numbers that do not fit.** The numbers in a candidate have no upper bound. If a word that the encoder would write is 2^64 or more, it returns the empty string, which the parser refuses. Otherwise the subject 2^64 + 2 would have the bytes of 2. The numbers in a grant are not written, so they do not matter here.
 
 ## K2.1 · The encoder
 
@@ -133,7 +133,7 @@ Definition Affordable (c : Costs) (b : Slots) : Prop :=
 
 `parse_manifest : ByteString -> option Outline` refuses every length except 448. It compares the words 0 to 13 with their fixed values and refuses a first slot above 3. Everything else fits by its width.
 
-**It is independent of the encoder.** It has its own 14 numbers, copied from the table above, and its own reading of a word. Each field is read at its own fixed offset, and no function for the order of the fields is shared. Both files use only the record `Outline`. Otherwise one mistake could give the same wrong answer on both sides. The file of the parser does not import the encoder, and its writer has not seen it.
+**It is independent of the encoder.** It has its own 14 numbers, copied from the table above, and its own reading of a word. Each field is read at its own fixed offset, and no function for the order of the fields is shared. Of the files of K2, both use only `Outline.v`. Otherwise one mistake could give the same wrong answer on both sides. The file of the parser does not import the encoder, and its writer has not seen it.
 
 `outline_bytes : Outline -> ByteString` is made from the parts of the encoder and writes the string for an outline: the 14 fixed words and then its own numbers. It is empty if one of these does not fit.
 
