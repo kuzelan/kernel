@@ -15,7 +15,7 @@ Kuzelan's [other research](https://github.com/kuzelan/kuzelan) builds on the seL
 <!-- coverage: printed by ./dev coverage -->
 | Measure | Covered |
 | --- | --- |
-| Roadmap steps accepted | 24 of 90 |
+| Roadmap steps accepted | 26 of 90 |
 | Enabled instructions proved for any operands | 7 of 61, the loads |
 | Kernel code covered by a theorem | 68 of 68 linked instructions |
 | Checks on the target machine | 0 of 16 |
@@ -57,6 +57,11 @@ Physical memory protection (PMP) is the processor check that limits which addres
 * **[K1.12](evidence/K1.12.md)** proves this for every finite history of switches in one fixed layout that fits, from any PMP settings without a lock. Every committed window is that of the requested role. A wrong number, or an exception that ends in the loop, also ends the history. As long as the memory stays the same, every later call of the model's `try_step` then starts and ends in Machine mode, so no User instruction runs. Between two switches the caller has to leave the PMP registers alone and meet the entry conditions again.
 
 K1 says what each single PMP check allows and that a switch installs the right window or stops. It does not cover whole User instructions, the kernel's own trap handler, saving and restoring registers, boot, a reset or real hardware. Which code encodes the addresses that the switch loads is also still open.
+
+### Configuration and boot (K2)
+
+* **[K2.1](evidence/K2.1.md)** fixes the [448-byte manifest format](docs/k2-manifest.md#the-format) and gives its encoder in Rocq. In the larger example, withdrawing one grant changes the policy but leaves the manifest bytes unchanged.
+* **[K2.2](evidence/K2.2.md)** proves that the independent parser accepts exactly one byte string for each [outline](docs/k2-manifest.md#what-the-manifest-contains) whose numbers fit in 64 bits and refuses all other strings. Encoding the outline it returns gives back the same bytes.
 
 ### The first steps in more detail
 

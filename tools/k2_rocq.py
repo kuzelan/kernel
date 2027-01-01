@@ -12,9 +12,10 @@ THEOREMS = {
     "Writer": "writer_answers shaped_manifest outline_written manifest_length input_clause contents_unseen",
     "Examples": """roomy_fits least_valid larger_supported larger_valid restricted_valid sample_premises
         larger_unapproved restriction_unseen least_words larger_words first_bytes""",
-    "Parser": "parser_answers least_parsed",
-    "RoundTrip": "manifest_parsed candidate_parsed supported_parsed",
-    "OneImage": "one_candidate image_sample",
+    "Parser": "parser_answers least_parsed numbered_parsed manifest_word_bound parsed_bounds",
+    "RoundTrip": """number_of_low low_of_number read_block written_values values_written parsed_values
+        outline_returned manifest_parsed access_word_unique prefix_shape candidate_parsed supported_parsed""",
+    "OneImage": "same_input same_program one_candidate image_sample",
 }
 
 
@@ -53,5 +54,5 @@ def add(verifier, control):
     own = sources(control)
     broken = CONTROLS[control][0] if control in CONTROLS else None
     closed = [theorem for name in own if name != broken for theorem in THEOREMS[name].split()]
-    return k11_rocq.join(verifier, PROOF, own, ["-R", "../k11", "K11", "-R", "../k1", "K1", "-R", ".", "K2"],
+    return k11_rocq.join(verifier, PROOF, own, ["-R", "../k11", "K11", "-R", ".", "K2"],
                          closed, {name: (change[0],) for name, change in CONTROLS.items()}, rejection)

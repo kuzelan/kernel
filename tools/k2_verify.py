@@ -19,13 +19,13 @@ import k2_rocq
 
 PINS = {
     **k1_verify.PINS,
-    "docs/k2-manifest.md": "faeebf8f41ea975b9935a025da54240fe87dfec443da1048a8b1ea785c33a12b",
+    "docs/k2-manifest.md": "407b64caa724b4ceaa1cf972045a1b1548e62a950f3126cc12da5ac21a686c9b",
     "proof/k2/Outline.v": "72cf2f5b4e3d8e75a7a8eb43fcd27dc50565cd322132faaf68adbf66ae87c70b",
     "proof/k2/Writer.v": "0b1cdd7fd00408bc1520cf0979ffe8691012f84bf2b3c64a8e4739651b59c11e",
     "proof/k2/Examples.v": "c456744e343d0dd49b9f57ef3b25125927a0c3124c97eaf7b93ac9b218ea30f9",
-    "proof/k2/Parser.v": None,
-    "proof/k2/RoundTrip.v": None,
-    "proof/k2/OneImage.v": None,
+    "proof/k2/Parser.v": "f23aa6e75eea6d6e19cdc570fec8895b916abbfa8aaee049e6c840b0613ced03",
+    "proof/k2/RoundTrip.v": "d96bddc8d48e0ee6b8b24fdadf47d71a38856586549fae317308c901093337d8",
+    "proof/k2/OneImage.v": "6d5d99d089a9a6efece0c32493058c455854e110d882ca4fa7ed4b19d08b0b46",
 }
 REQUIRED = {*k1_verify.REQUIRED, *PINS, "tools/test_proofs.py", "tools/k2_rocq.py", "tools/test_k2_rocq.py",
             "tools/k2_verify.py", "tools/test_k2_verify.py"}
