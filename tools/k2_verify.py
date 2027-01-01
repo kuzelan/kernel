@@ -19,7 +19,7 @@ import k2_rocq
 
 PINS = {
     **k1_verify.PINS,
-    "docs/k2-manifest.md": "407b64caa724b4ceaa1cf972045a1b1548e62a950f3126cc12da5ac21a686c9b",
+    "docs/k2-manifest.md": "a89f6d11517b77ab55ef082e3725e14808f043bd44660eb6e441588895a8da1f",
     "proof/k2/Outline.v": "72cf2f5b4e3d8e75a7a8eb43fcd27dc50565cd322132faaf68adbf66ae87c70b",
     "proof/k2/Writer.v": "0b1cdd7fd00408bc1520cf0979ffe8691012f84bf2b3c64a8e4739651b59c11e",
     "proof/k2/Examples.v": "c456744e343d0dd49b9f57ef3b25125927a0c3124c97eaf7b93ac9b218ea30f9",
