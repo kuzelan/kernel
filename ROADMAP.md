@@ -76,7 +76,7 @@ The **Needs** column in each stage lists direct prerequisites. The stage numbers
 | --- | --- |
 | Schedule and read policy | K4.1 and K6.1–K6.3 can start from K0.1. K5.1 uses the retry rule from K4.1 and the minimum invocation identifier capacity from K0.11. K6.4 needs that call interface to parse delivered requests. |
 | Machine and configuration | K0.3 and K0.11 branch from K0.2. K0.11 supplies the shared definitions for K2.1–K2.3. K1.1 and K3.1 require both K0.11 and the instruction proof decision at K0.12. |
-| Boot and traps | K2.3 uses the K2.2 parser and requires K1.7. For every layout that fits, K1.9 shows that eight PMP slots suffice for each role's window. K2.4 checks the user and kernel operations defined at K5.1. K2.6 needs K1.12 and the loader handoff from K2.5. K2.7 needs K3.1. K3.2 uses the boot result from K2.10. |
+| Boot and traps | K2.3 uses the K2.2 parser and requires K1.7 and K1.9. For every layout that fits, K1.9 shows that eight PMP slots suffice for each role's window. K2.4 checks the user and kernel operations defined at K5.1. K2.6 needs K1.12 and the loader handoff from K2.5. K2.7 needs K3.1. K3.2 uses the boot result from K2.10. |
 | Timing and calls | K4.2 needs K4.1, K0.11 and the timer experiment at K0.10. K2.9 uses the timing model. K4.3 integrates the timer after K3.10. K5.2–K5.3 use K2.4 to define routes and pending calls for K4.6. K4.11 connects the host and boot budget checks to K4.6 before K5.4 links the call path. |
 | Service and release | K6.5 uses the parser from K6.4 and the handoff from K2.5 to certify grant selection. K6.6 also needs K5.12. K6.11 and K6.12 establish separate confidentiality and progress results for K7.1. |
 
