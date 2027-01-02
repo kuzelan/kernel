@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Proof rules](proofs.md) · [Harness](harness.md) · [Reference tools](k03-tools.md)
 
-These instructions cover K0.1 to K0.12, K1.1 to K1.12 and K2.1 to K2.2 on ARM64 macOS or x86-64 Linux.
+These instructions cover K0.1 to K0.12, K1.1 to K1.12 and K2.1 to K2.3 on ARM64 macOS or x86-64 Linux.
 Everything comes from public sources. Use a clean checkout of this repository and run all commands from its root.
 
 ## Install these first
@@ -37,12 +37,13 @@ mkdir "$tools/proofs"
 for n in 5 6 7; do
   ./dev trial K0.$n replay -- sh -c "mkdir -p build/k0$n && python3 -I -B tools/k0${n}_image.py '$lean' '$zig'"
 done
-./dev trial K2.2 replay -- python3 -I -B tools/proofs.py "$tools/cache" "$lean" "$tools/proofs"
+./dev trial K2.3 replay -- python3 -I -B tools/proofs.py "$tools/cache" "$lean" "$tools/proofs"
 ```
 
 Each trial has to print `Process exit 0`. The first one checks the Lean proofs of K0.1, K0.2 and K0.11.
 The loop checks what Lean proves about the linked programs of K0.5 to K0.7. The last trial checks the Rocq
-proofs of K0.5 to K0.12, K1 and the [manifest encoder and parser](k2-manifest.md) of K2. The example
+proofs of K0.5 to K0.12 and K1. In K2 it checks the [manifest encoder and parser](k2-manifest.md)
+and the [host check](k2-check.md). The example
 below is from the [empty store run at K1.12](../evidence/K1.12.md#results), before the K2 files were added.
 
 ```text
@@ -70,7 +71,7 @@ The comparison with QEMU in K0.8 is a test on the maintainer’s machine. The [r
 With those tools, run `python3 -I -B` followed by the command for the checkpoint.
 
 * [`tools/k12_verify.py CACHE LEAN`](../tools/k12_verify.py) replays K0.11 and K0.12 as they were.
-* [`tools/k2_verify.py CACHE LEAN STORE`](../tools/k2_verify.py) checks the direct Rocq proofs from K0.5 through K2.2 with `--fresh`. Its recheck in one file still ends at K1.12. The K2 files join it at the end of K2. Add `--phase NAME` for one trial.
+* [`tools/k2_verify.py CACHE LEAN STORE`](../tools/k2_verify.py) checks the direct Rocq proofs from K0.5 through K2.3 with `--fresh`. It runs all K2 controls and selected earlier controls, then restores the proofs. Its last phase rechecks through K1.12 in one file. The K2 files join it at the end of K2. The verifier compares the results and runs `./dev check`. Add `--phase NAME` for one trial.
 * [`tools/k1_verify.py CACHE LEAN STORE --phase NAME`](../tools/k1_verify.py) runs one trial from K1. Without `--phase` it stops and points to `tools/k2_verify.py`. For the full K1 run use the merge of PR #31, `f4354fc`.
 
 ## Where this has been run

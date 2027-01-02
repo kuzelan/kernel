@@ -65,7 +65,8 @@ A checkpoint is one to three steps that are verified, reviewed and merged togeth
 [shared definitions](k11-rocq.md) in front of them and the proofs of stage K1 ([regions](k1-regions.md),
 [entries](k1-entries.md), [register values](k1-encoding.md), [the routine for one slot](k1-slot.md),
 [whole windows](k1-window.md), [the routine that installs a window](k1-switch.md) and
-[the wrapper that commits it](k1-commit.md)). It also checks the [manifest encoder and parser](k2-manifest.md) of K2.
+[the wrapper that commits it](k1-commit.md)). In K2 it checks the [manifest encoder and parser](k2-manifest.md)
+and the [host check against the trusted profile](k2-check.md).
 It keeps each compiled proof in a store. It loads a proof when its source,
 its imports, the model, the flags and the tools all have the digests they had when it was compiled. Otherwise
 it compiles it. A step that adds machine proofs adds them to this command.
@@ -75,7 +76,7 @@ cache="$HOME/dev/kuzelan/kernel-k03-tools-v1/cache"
 lean=PATH_TO_THE_PINNED_LEAN
 store="$HOME/dev/kuzelan/kernel-proofs/draft"
 mkdir -p "$store"
-./dev trial K2.2 proof -- python3 -I -B tools/proofs.py "$cache" "$lean" "$store"
+./dev trial K2.3 proof -- python3 -I -B tools/proofs.py "$cache" "$lean" "$store"
 ./dev trial K2.2 mutation -- python3 -I -B tools/proofs.py "$cache" "$lean" "$store" --control overlong
 ```
 
@@ -83,7 +84,7 @@ mkdir -p "$store"
 * **A control** compiles only what its change reaches. Compare the names with those you expect. Its restoration has to print the same `proof` lines, with the key and object of each proof, as the clean run before it. Success alone is not enough, because the store may hold several good versions.
 * **Keep two stores.** Use `draft` during development. Only the independent full run uses `accepted`, so it compiles everything that no earlier full run has compiled. Start one run at a time on a store. A second one may stop with an error.
 * **`--fresh`** compiles every proof and requires the stored results again. Use it at the end of a stage and when [shared proof tools change](#checkpoints).
-* **This is one part of the full run.** For K2 the independent reviewer runs `python3 -I -B tools/k2_verify.py CACHE LEAN STORE` with the reference tools and the `accepted` store. The [verifier](../tools/k2_verify.py) checks pins and names. At this checkpoint it runs the direct proofs with `--fresh`, all K2 controls, selected earlier controls, the restoration and the recheck in one file. It audits the records, compares the trials and runs `./dev check`.
+* **This is one part of the full run.** For K2 the independent reviewer runs `python3 -I -B tools/k2_verify.py CACHE LEAN STORE` with the reference tools and the `accepted` store. The [verifier](../tools/k2_verify.py) checks pins and names. K2.3 adds K1 to the Rocq command for every K2 file. The full run compiles the direct proofs through K2.3 with `--fresh`, runs all K2 controls and selected earlier controls, restores the proofs and rechecks through K1.12 in one file. It audits the records, compares the trials and runs `./dev check`.
 
 For one trial add `--phase NAME`. [`tools/k1_verify.py`](../tools/k1_verify.py) still takes any single
 phase of K1. Without `--phase` it stops before the first trial and points to `tools/k2_verify.py`.
@@ -97,7 +98,7 @@ phase of K1. Without `--phase` it stops before the first trial and points to `to
 
 [`tools/k1_recheck.py`](../tools/k1_recheck.py) puts the model, the machine proofs of K0.5 to K0.10 and K0.12, the shared definitions and the proofs of K1 into one file. The files with fixed obligations stay out of it and are proved again on top. The tool uses no store. `tools/k2_verify.py` runs it as its last phase, after the restoration.
 
-The recheck still ends at K1.12. The direct count must equal the recheck count plus the closed reports of K2.1 and K2.2. The K2 files join the recheck at the end of the stage.
+The recheck still ends at K1.12. The direct count must equal the recheck count plus the closed reports of K2.1 to K2.3. The K2 files join the recheck at the end of the stage.
 
 * **Names and texts.** No name of K1 may stand in the other proofs, the model or the libraries that the file imports. Two names of K1 also stand in a library, so the generated file has others for them. This does not look at the names of the shared definitions. The combined file and the files with the fixed obligations have pinned digests.
 * **Proofs.** The 83 functions that the model leaves undefined are variables of the one file. Rocq has to accept one term made of all its theorems, and for each type of function a value of that type, without an axiom. The fixed obligations, seven files of K0 and the one of K1.12, are proved again in files of their own, for any functions of these types. The other steps of K1 have no such file.

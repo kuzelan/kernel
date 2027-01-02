@@ -54,7 +54,7 @@ class Trial:
 
 class Order(unittest.TestCase):
     def test_files_in_import_order_and_what_each_control_leaves_out(self):
-        k2 = ["Outline", "Writer", "Examples", "Parser", "RoundTrip", "OneImage"]
+        k2 = ["Outline", "Writer", "Examples", "Parser", "RoundTrip", "OneImage", "HostCheck"]
         order = [*k11_rocq.MODULES, "Config", *k1_rocq.THEOREMS, *k2, *k12_verify.step(None).MODULES[1:],
                  *k1_slot.THEOREMS]
         self.assertEqual(set(order), k2_verify.MODULES)

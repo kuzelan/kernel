@@ -20,14 +20,16 @@ class Verifier(unittest.TestCase):
     def test_pinned_files_and_names(self):
         files = {f"proof/k2/{name}.v" for name in k2_rocq.THEOREMS}
         self.assertLessEqual(k1_verify.PINS.items(), k2_verify.PINS.items())
-        self.assertEqual(k2_verify.PINS.keys() - k1_verify.PINS.keys(), {"docs/k2-manifest.md", *files})
+        self.assertEqual(k2_verify.PINS.keys() - k1_verify.PINS.keys(),
+                         {"docs/k2-manifest.md", "docs/k2-check.md", *files})
         inputs = {name: [digest(Path(name)), 420] for name in k2_verify.REQUIRED}
         with patch.object(k1_verify.k12_verify, "preflight", return_value=inputs), \
                 patch.object(k1_verify.k03_pins, "verify"), tempfile.TemporaryDirectory() as cache:
             k2_verify.preflight(Path(cache), Path("lean"))
-            with patch.dict(inputs, {"proof/k2/Writer.v": ["0" * 64, 420]}), \
-                    self.assertRaisesRegex(ValueError, "changed pinned input: proof/k2/Writer.v"):
-                k2_verify.preflight(Path(cache), Path("lean"))
+            for name in ("proof/k2/Writer.v", "docs/k2-check.md", "proof/k2/HostCheck.v"):
+                with patch.dict(inputs, {name: ["0" * 64, 420]}), \
+                        self.assertRaisesRegex(ValueError, f"changed pinned input: {name}"):
+                    k2_verify.preflight(Path(cache), Path("lean"))
             with patch.dict(inputs):
                 del inputs["proof/k2/Parser.v"]
                 with self.assertRaisesRegex(ValueError, "missing inputs: .*Parser.v"):
@@ -38,12 +40,17 @@ class Verifier(unittest.TestCase):
                 k2_verify.preflight(Path(cache), Path("lean"))
 
     def test_full_run_compares_the_counts_before_check(self):
-        controls = ("whitewash", "overlong", "zerofill", "unmeasured", "rerouted", "overmapped")
+        parser = ("overlong", "zerofill", "unmeasured", "rerouted", "overmapped")
+        host = ("padding", "understated", "gapless", "overrun", "unpinned", "shortslot")
+        controls = ("whitewash", *parser, *host)
         self.assertEqual(set(controls), k2_rocq.CONTROLS.keys())
         order = ("proof", *controls, "match", "width", "vector", "unchecked", "blind", "restore", "recheck")
         self.assertEqual(tuple(k2_verify.PHASES), order)
-        for name in controls:
-            self.assertEqual(k2_verify.PHASES[name], ("K2.1" if name == "whitewash" else "K2.2", "mutation"))
+        self.assertEqual(k2_verify.PHASES["proof"], ("K2.3", "proof"))
+        self.assertEqual(k2_verify.PHASES["restore"], ("K2.3", "restore"))
+        for step, names in (("K2.1", ("whitewash",)), ("K2.2", parser), ("K2.3", host)):
+            for name in names:
+                self.assertEqual(k2_verify.PHASES[name], (step, "mutation"))
         count = sum(len(k05_externs.reports(text)) for text in k2_rocq.sources(None).values())
 
         def phase(name, tools, inputs, *, phases, fresh):
