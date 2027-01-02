@@ -1,6 +1,6 @@
 # Kuzelan Kernel · Roadmap to M5
 
-**90 planned increments across eight stages.** The maintainer has accepted each step listed below for the claim in its record. All 16 [QEMU qualification groups](docs/k02-profile.md#target-qualification-checklist), actual loading, machine entry, boot, processor enforcement and all five [M5 criteria](docs/research.md#m5-acceptance-requirements) remain open. The [README](README.md#coverage) counts what is covered.
+**90 planned increments across eight stages.** On `main`, the maintainer has accepted each step listed below for the claim in its record. All 16 [QEMU qualification groups](docs/k02-profile.md#target-qualification-checklist), actual loading, machine entry, boot, processor enforcement and all five [M5 criteria](docs/research.md#m5-acceptance-requirements) remain open. The [README](README.md#coverage) counts what is covered.
 
 ## Accepted so far
 
@@ -38,8 +38,9 @@ This finishes K1. K2 has to provide boot and the first entry conditions. K3 has 
 
 * **[K2.1](evidence/K2.1.md)** gives the manifest encoder in Rocq. For every checked candidate whose profile revision fits in 64 bits, it writes 448 bytes.
 * **[K2.2](evidence/K2.2.md)** proves that the independent parser accepts exactly the encodings of outlines whose numbers fit in 64 bits. Under the [profile and image conditions](docs/k2-manifest.md#one-image-one-candidate), two checked candidates for the same image agree in every field, with requested access compared one request at a time.
+* **[K2.3](evidence/K2.3.md)** gives the [host check](docs/k2-check.md) in Rocq. Assume `profile_revision T < 2^64`. For every candidate C, `Checked T C` holds exactly when the check returns C's outline on C's own encoding and C's grants are well formed. The manifest omits the grants.
 
-The next step, [K2.3](docs/steps/02-boot.md), checks the layout, entry addresses, PMP capacity, profile revision and budget on the host.
+No later [K2 step](docs/steps/02-boot.md) is ready. K2.4 waits for [K5.1](docs/steps/05-calls.md), which needs [K4.1](docs/steps/04-time.md). K2.7 also needs [K3.1](docs/steps/03-execution.md).
 
 ## Design and proof scope
 
@@ -74,8 +75,8 @@ The **Needs** column in each stage lists direct prerequisites. The stage numbers
 | Work | Dependencies and points of integration |
 | --- | --- |
 | Schedule and read policy | K4.1 and K6.1–K6.3 can start from K0.1. K5.1 uses the retry rule from K4.1 and the minimum invocation identifier capacity from K0.11. K6.4 needs that call interface to parse delivered requests. |
-| Machine and configuration | K0.3 and K0.11 branch from K0.2. K0.11 supplies the shared definitions for K2.1–K2.2. K1.1 and K3.1 require both K0.11 and the instruction proof decision at K0.12. |
-| Boot and traps | K2.3 checks layout and PMP capacity after K1.7 proves how to decode effective PMP settings. K2.4 checks the user and kernel operations defined at K5.1. K2.6 needs K1.12 and the loader handoff from K2.5. K2.7 needs K3.1. K3.2 uses the boot result from K2.10. |
+| Machine and configuration | K0.3 and K0.11 branch from K0.2. K0.11 supplies the shared definitions for K2.1–K2.3. K1.1 and K3.1 require both K0.11 and the instruction proof decision at K0.12. |
+| Boot and traps | K2.3 uses the K2.2 parser and requires K1.7. For every layout that fits, K1.9 shows that eight PMP slots suffice for each role's window. K2.4 checks the user and kernel operations defined at K5.1. K2.6 needs K1.12 and the loader handoff from K2.5. K2.7 needs K3.1. K3.2 uses the boot result from K2.10. |
 | Timing and calls | K4.2 needs K4.1, K0.11 and the timer experiment at K0.10. K2.9 uses the timing model. K4.3 integrates the timer after K3.10. K5.2–K5.3 use K2.4 to define routes and pending calls for K4.6. K4.11 connects the host and boot budget checks to K4.6 before K5.4 links the call path. |
 | Service and release | K6.5 uses the parser from K6.4 and the handoff from K2.5 to certify grant selection. K6.6 also needs K5.12. K6.11 and K6.12 establish separate confidentiality and progress results for K7.1. |
 

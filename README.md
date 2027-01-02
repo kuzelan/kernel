@@ -8,14 +8,14 @@ Kuzelan's [other research](https://github.com/kuzelan/kuzelan) builds on the seL
 
 ## What has been proved
 
-**There is no running kernel, verified kernel image or accepted M5 result yet.** So far there are definitions, proofs and three small kernel routines. The third contains the second. Nothing else calls them yet. The maintainer has accepted each step below for the claim in its record.
+**There is no running kernel, verified kernel image or accepted M5 result yet.** So far there are definitions, proofs and three small kernel routines. The third contains the second. Nothing else calls them yet. On `main`, the maintainer has accepted each step below for the claim in its record.
 
 ### Coverage
 
 <!-- coverage: printed by ./dev coverage -->
 | Measure | Covered |
 | --- | --- |
-| Roadmap steps accepted | 26 of 90 |
+| Roadmap steps accepted | 27 of 90 |
 | Enabled instructions proved for any operands | 7 of 61, the loads |
 | Kernel code covered by a theorem | 68 of 68 linked instructions |
 | Checks on the target machine | 0 of 16 |
@@ -62,6 +62,7 @@ K1 says what each single PMP check allows and that a switch installs the right w
 
 * **[K2.1](evidence/K2.1.md)** fixes the [448-byte manifest format](docs/k2-manifest.md#the-format) and gives its encoder in Rocq. In the larger example, withdrawing one grant changes the policy but leaves the manifest bytes unchanged.
 * **[K2.2](evidence/K2.2.md)** proves that the independent parser accepts exactly one byte string for each [outline](docs/k2-manifest.md#what-the-manifest-contains) whose numbers fit in 64 bits and refuses all other strings. Encoding the outline it returns gives back the same bytes.
+* **[K2.3](evidence/K2.3.md)** gives the [host check](docs/k2-check.md) in Rocq and proves it exact. It checks the revision, budget and layout against a trusted profile. Each client's stated code and data lengths must fit their parts. All four bytes at the entry must lie within the stated code length. An entry in padding fails even if the instruction fits in the part.
 
 ### The first steps in more detail
 
