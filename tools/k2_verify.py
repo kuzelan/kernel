@@ -20,14 +20,14 @@ import k2_rocq
 PINS = {
     **k1_verify.PINS,
     "docs/k2-manifest.md": "a89f6d11517b77ab55ef082e3725e14808f043bd44660eb6e441588895a8da1f",
-    "docs/k2-check.md": "776d3217c19e40913fe2af87572edd699fcc0619b8391ccae28175c21ba88740",
+    "docs/k2-check.md": "52aafaf398b5a1b24ec7fdd728294ba24885fa429f04db0a9c8812dfd3d01322",
     "proof/k2/Outline.v": "72cf2f5b4e3d8e75a7a8eb43fcd27dc50565cd322132faaf68adbf66ae87c70b",
     "proof/k2/Writer.v": "0b1cdd7fd00408bc1520cf0979ffe8691012f84bf2b3c64a8e4739651b59c11e",
     "proof/k2/Examples.v": "c456744e343d0dd49b9f57ef3b25125927a0c3124c97eaf7b93ac9b218ea30f9",
     "proof/k2/Parser.v": "f23aa6e75eea6d6e19cdc570fec8895b916abbfa8aaee049e6c840b0613ced03",
     "proof/k2/RoundTrip.v": "d96bddc8d48e0ee6b8b24fdadf47d71a38856586549fae317308c901093337d8",
     "proof/k2/OneImage.v": "6d5d99d089a9a6efece0c32493058c455854e110d882ca4fa7ed4b19d08b0b46",
-    "proof/k2/HostCheck.v": "6863f2bb9de0ae3312070b6fb40e35d2c5c2a06e660d7aacf4ad14ce4e651768",
+    "proof/k2/HostCheck.v": "cbbcd82d95a30546373e7567df7fa7dd4da259bcc376f9f4871f893334b23309",
 }
 REQUIRED = {*k1_verify.REQUIRED, *PINS, "tools/test_proofs.py", "tools/k2_rocq.py", "tools/test_k2_rocq.py",
             "tools/k2_verify.py", "tools/test_k2_verify.py"}

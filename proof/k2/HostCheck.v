@@ -42,7 +42,7 @@ Definition host_answers (T : Profile) (m : Outline) : list bool :=
 Definition host_check (T : Profile) (l : ByteString) : option Outline :=
   match parse_manifest l with Some m => if forallb id (host_answers T m) then Some m else None | None => None end.
 
-(* Case 1 needs exactly the sizes of the larger layout. *)
+(* Each part has to be at least as large as in the larger layout. *)
 Definition tight_footprint : KernelFootprint :=
   {| needed_size := part_size larger_layout; part_alignment := 16; guard_gap := 4096 |}.
 Definition host_profile (f : KernelFootprint) : Profile :=
@@ -178,7 +178,7 @@ Proof.
     + apply (answers_exact T C S G), K.
 Qed.
 
-(* No grants, and zeros for the code and data of both clients. *)
+(* The witness has no grants, and zeros for the code and data of both clients. *)
 Theorem accepted_candidate T l m : host_check T l = Some m ->
   exists C, Checked T C /\ write_manifest C = l /\ outline_of C = m.
 Proof.
@@ -201,7 +201,7 @@ Theorem supported_admitted T d : profile_revision T < 2 ^ 64 -> Supported T d ->
   host_check T (write_manifest (manifest_for T d)) = Some (outline_of (manifest_for T d)).
 Proof. intros R S. apply (host_candidate T _ _ R). split; [apply (manifest_valid T d S) | reflexivity]. Qed.
 
-(* The boot code, the four pages that an image names and the first instruction of each client. *)
+(* Bounds for the first four bytes of Boot, the four pages that an image names and the entry of each client. *)
 Theorem boot_pointers T l m : host_check T l = Some m ->
   let L := outline_layout m in
   part_start L Boot = ram_base /\ (forall j, j < 4 -> in_part L Boot (ram_base + j)) /\

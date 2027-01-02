@@ -2,7 +2,7 @@
 
 [Requirement](steps/02-boot.md) · [Manifest format](k2-manifest.md) · [Shared definitions](k11-rocq.md) · [Contract v0.5.1](contract.md)
 
-The [parser of K2.2](k2-manifest.md#k22--the-parser) compares the constant words of a manifest and returns the others. K2.3 compares those with the trusted profile: the revision, the slot lengths, the layout, and the lengths and the entry address of each client. With the parser this decides `Checked` of K0.11 for every candidate, apart from the form of its grants, if the revision of the profile is below 2^64. **Everything here is a function or a theorem in Rocq. There is no kernel code, image file or machine step in it.**
+The [parser of K2.2](k2-manifest.md#k22--the-parser) checks the constant words of a manifest and the code of the first slot, and returns the other numbers. K2.3 compares the revision, the slot lengths and the layout with the trusted profile, and the lengths and the entry address of each client with the layout. With the parser this decides `Checked` of K0.11 for every candidate, apart from the form of its grants, if the revision of the profile is below 2^64. **Everything here is a function or a theorem in Rocq. There is no kernel code, image file or machine step in it.**
 
 `BudgetOK`, `Fits` and `Loadable` in `proof/k11/Shared.v` are the independent inequalities. The check is written separately, with comparisons of numbers, and proved equal to them. It does not use their decision instances.
 
@@ -61,7 +61,7 @@ Definition host_check (T : Profile) (l : ByteString) : option Outline :=
 | `host_exact` | For every T, l and m, `host_check T l = Some m` exactly if `Fitting m`, `l = outline_bytes m` and all four answers for m are yes |
 | `host_candidate` | The main result. If `profile_revision T < 2^64`, then for **every** candidate C and outline m: `host_check T (write_manifest C) = Some m` and `GrantsFormed (candidate_grants C)` hold together exactly if `Checked T C` and `m = outline_of C` |
 | `accepted_candidate` | If `host_check T l = Some m`, there is a candidate C with `Checked T C`, `write_manifest C = l` and `outline_of C = m`. So nothing is accepted that belongs to no checked candidate. The proof takes a candidate without grants and with zeros as client code and data |
-| `supported_admitted` | If `profile_revision T < 2^64` and `Supported T d`, then `host_check` accepts the manifest of `manifest_for T d` and returns its outline |
+| `supported_admitted` | If `profile_revision T < 2^64` and `Supported T d`, then `host_check` accepts `write_manifest (manifest_for T d)` and returns the outline of `manifest_for T d` |
 | `boot_pointers` | If `host_check T l = Some m`, the addresses [below](#the-boot-pointers) lie where they should |
 
 No theorem here may use an axiom or a function that the model leaves undefined.
