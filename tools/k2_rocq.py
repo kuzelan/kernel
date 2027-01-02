@@ -54,5 +54,5 @@ def add(verifier, control):
     own = sources(control)
     broken = CONTROLS[control][0] if control in CONTROLS else None
     closed = [theorem for name in own if name != broken for theorem in THEOREMS[name].split()]
-    return k11_rocq.join(verifier, PROOF, own, ["-R", "../k11", "K11", "-R", ".", "K2"],
+    return k11_rocq.join(verifier, PROOF, own, ["-R", "../k11", "K11", "-R", "../k1", "K1", "-R", ".", "K2"],
                          closed, {name: (change[0],) for name, change in CONTROLS.items()}, rejection)

@@ -51,7 +51,11 @@ class Manifest(unittest.TestCase):
         files = k2_rocq.sources(None)
         self.assertEqual(files.keys(), {path.stem for path in Path("proof/k2").glob("*.v")})
         outputs = {name: CLOSED * len(k05_externs.reports(text)) for name, text in files.items()}
-        expected = k2_rocq.add(OTHERS, None).dependencies(["plat_term_write"], None)
+        added = k2_rocq.add(OTHERS, None)
+        for name in files:
+            _, args = added.driver.command(name, Path("cache"), Path("lean"), Path.cwd())
+            self.assertEqual(args[-10:], ["-R", "../k11", "K11", "-R", "../k1", "K1", "-R", ".", "K2", name + ".v"])
+        expected = added.dependencies(["plat_term_write"], None)
         direct(outputs, files, expected, files)
         shorter = "".join(f"Print Assumptions {name}.\n" for name in k05_externs.reports(files["OneImage"])
                           if name != "one_candidate")
